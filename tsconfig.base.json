@@ -1,0 +1,43 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "module": "NodeNext",
+    "moduleResolution": "NodeNext",
+    "lib": [
+      "ES2023"
+    ],
+    "declaration": true,
+    "sourceMap": true,
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "noImplicitOverride": true,
+    "noFallthroughCasesInSwitch": true,
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "baseUrl": ".",
+    "paths": {
+      "@dmpn/contracts": [
+        "libs/contracts/src/index.ts"
+      ],
+      "@dmpn/fhir-domain": [
+        "libs/fhir-domain/src/index.ts"
+      ],
+      "@dmpn/security": [
+        "libs/security/src/index.ts"
+      ],
+      "@dmpn/sync": [
+        "libs/sync/src/index.ts"
+      ],
+      "@dmpn/mpi-matching": [
+        "libs/mpi-matching/src/index.ts"
+      ]
+    }
+  },
+  "exclude": [
+    "node_modules",
+    "dist"
+  ]
+}

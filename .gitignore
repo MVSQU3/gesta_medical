@@ -1,0 +1,14 @@
+node_modules/
+dist/
+*.log
+.env
+.env.*
+!.env.example
+.dev-keys.json
+.dev-env.sh
+
+# Artefacts de compilation egares dans les sources
+libs/*/src/**/*.js
+libs/*/src/**/*.d.ts
+libs/*/src/**/*.js.map
+!infra/**

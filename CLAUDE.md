@@ -1,0 +1,293 @@
+# DMPN — Dossier Médical Partagé National
+
+Système national de dossier médical pour hôpitaux publics, **architecture fédérée**.
+Backend NestJS · PostgreSQL · Drizzle · HL7 FHIR R4 · Frontend Angular (pas encore commencé).
+
+> Ce fichier existe pour qu'une session repartant de zéro ne reperde ni les décisions
+> déjà arbitrées, ni les pièges déjà payés. **Lire la section « Pièges » avant de coder.**
+>
+> Pour simplement lancer l'application : [DEMARRAGE.md](DEMARRAGE.md).
+> Pour l'essayer à la main : `infra/dev/DMPN.postman_collection.json`.
+
+---
+
+## 1. Décisions verrouillées — ne pas rouvrir sans raison
+
+Ces choix ont été arbitrés explicitement avec l'utilisateur. Tout le reste en découle.
+
+| Décision | Pourquoi |
+|---|---|
+| **Topologie fédérée** + index national | Les données cliniques restent dans l'établissement producteur. Le national ne connaît que *qui* a des données et *où*. Une panne nationale n'arrête aucun hôpital. |
+| **HL7 FHIR R4 natif** | Le modèle du domaine *est* FHIR. Pas de couche de traduction. |
+| **Monolithe modulaire**, pas microservices | Un hôpital régional n'a ni équipe Kubernetes ni astreinte SRE. `hospital-node` doit se déployer en une commande. |
+| **Pays cible : CÔTE D'IVOIRE** | Acté le 2026-09-09. Connectivité intermittente, état civil incomplet. **Tout doit fonctionner hors ligne.** |
+| **Drizzle** pour l'accès aux données | Constructeur de requêtes typé, pas un ORM. Voir §5 pour la limite absolue sur drizzle-kit. |
+| **Append-only** sur le clinique | Une donnée n'est jamais modifiée ni supprimée, elle est *amendée*. C'est ce qui rend la synchro hors ligne **sans conflit d'écriture** — donc sans CRDT. |
+
+### Principes non négociables
+
+1. **Aucune donnée clinique dans l'index national.** Uniquement des pointeurs.
+2. **Le NPI est immuable et opaque.** Aucune signification encodée dedans.
+3. **Jamais de fusion d'identité irréversible.** Toute fusion est un lien réversible.
+4. **Le bris de glace existe.** Sans lui, les équipes partagent les mots de passe et
+   la traçabilité s'effondre.
+5. **Un refus doit être motivé.** Un message opaque pousse au contournement.
+
+---
+
+### Conventions nationales (Côte d'Ivoire)
+
+| Élément | Valeur |
+|---|---|
+| Préfixe du NPI | `CI-` (la regex en base reste générique : `^[A-Z]{2}-`) |
+| Système d'identifiant NPI | `https://sante.gouv.ci/npi` — **c'est ce que `CareContextService.findNpi()` interroge** |
+| Émetteur OIDC | `https://auth.sante.gouv.ci/realms/dmpn` |
+| Établissements de démo | `CHU-COCODY` (Abidjan), `CHU-BOUAKE` |
+| Pièce d'identité | `CNI` |
+| Fuseau | UTC+0, sans heure d'été — `fhir_instant()` reste exact (voir §5.4) |
+
+Les patronymes des jeux d'essai sont ivoiriens (Kouassi, N'Guessan, Kouamé, Konan, Koné, Yao).
+**N'Guessan contient une apostrophe, et c'est délibéré** : c'est un cas de test réaliste qui
+casse toute chaîne SQL ou JavaScript mal échappée.
+
+---
+
+## 2. Environnement local (spécifique à cette machine)
+
+- **PostgreSQL 18 installé mais ABSENT du PATH.** Préfixer :
+  `export PATH="/c/Program Files/PostgreSQL/18/bin:$PATH"`
+- **Pas de Docker.** Le `docker-compose.yml` existe pour plus tard.
+- Bases : `dmpn_hospital` et `dmpn_national`, **séparées volontairement** (la séparation
+  fédérée traduite en infrastructure : aucune jointure possible entre clinique et identité).
+- Rôle : `dmpn` / mot de passe `dmpn_dev_only` (développement uniquement).
+- Clés de dev : `npm run dev:keys` génère `.dev-keys.json` + `.dev-env.sh` (gitignorés).
+- Node 24 : exécute TypeScript nativement (voir pièges §5).
+
+```bash
+export PATH="/c/Program Files/PostgreSQL/18/bin:$PATH"
+export PGPASSWORD=dmpn_dev_only
+npm run dev:keys && source .dev-env.sh
+npm run hospital          # http://localhost:3000
+npm run verify            # les 6 suites, 148 vérifications
+```
+
+---
+
+## 3. Carte du dépôt
+
+```
+apps/
+  hospital-node/          NestJS — déployé par établissement, autonome hors ligne
+    src/db/               pool pg, provider Drizzle, schema.ts (DESCRIPTION du SQL)
+    src/modules/fhir/     CRUD + recherche FHIR générique      → base /fhir
+    src/modules/access/   AccessGuard (ABAC) + DeskGuard (guichet)
+    src/modules/audit/    journal à chaîne de hachage
+    src/modules/identity/ admission, recherche guichet, file NPI → base /admission
+    src/modules/parcours/  venues, lits, sortie, frise            → base /parcours
+  national-index/         MPI, registre, consentement — PAS ENCORE D'APPLICATION
+  web/                    Angular — PAS ENCORE COMMENCÉ
+libs/
+  contracts/              DTOs partagés (Npi, IdentityTraits…)
+  fhir-domain/            validation de recherche FHIR, types, OperationOutcome
+  mpi-matching/           moteur de rapprochement — PARTAGÉ local ET national
+  security/               vérification JWT, politique ABAC
+infra/
+  migrations/hospital/    001 FHIR · 002 admin · 003 consentement · 004 admission · 005 parcours
+                          seed_reference.sql — données de PARAMÉTRAGE, à rejouer après tout nettoyage
+  migrations/national/    001 MPI · 002 annuaire/registre/consentement
+  verify/                 scripts de vérification comportementale
+docs/DATA-MODEL.md        modèle de données complet (24 tables)
+ARCHITECTURE.md           décisions structurantes, topologie, feuille de route
+docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque màj)
+```
+
+### Routes montées
+
+| Base | Garde | Contenu |
+|---|---|---|
+| `/fhir/*` | `AccessGuard` | Ressources cliniques. **Toute requête doit être bornée à un patient.** |
+| `/fhir/metadata` | aucun | CapabilityStatement, public |
+| `/admission/*` | `DeskGuard` | Guichet. **Traits d'identité UNIQUEMENT, jamais de clinique.** |
+| `/parcours/*` | `DeskGuard` + `ClinicalAccessService` | Parcours de soin. ABAC demandé **explicitement** par route (voir §5.5). |
+
+---
+
+## 4. État réel
+
+**181 vérifications, toutes exécutées** (jamais déclaratives) : 66 tests TypeScript ·
+19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours de soin.
+
+| Fait | Pas fait |
+|---|---|
+| Schéma complet (24 tables), vérifié sur PostgreSQL 18 | Application `national-index` (aucun code) |
+| Serveur FHIR : CRUD, recherche, historique, capacités | Frontend Angular (rien) |
+| Authentification OIDC + ABAC + bris de glace | Parcours de soin (venues, prescriptions) |
+| Audit à chaîne de hachage | Synchronisation réelle vers le national (outbox écrite, pas publiée) |
+| Admission, recherche guichet, détection de doublons, file NPI | Profils FHIR formels (`StructureDefinition`) |
+| Parcours : venue, lit, sortie, frise, fenêtre post-sortie | Prescriptions (`MedicationRequest` passe par l'API FHIR brute) |
+| Collection Postman + guide de démarrage | Contrôle d'allergie à la prescription — **manque dangereux, à traiter** |
+
+---
+
+## 5. PIÈGES — lire avant de coder
+
+### 5.1 Node exécute TypeScript, mais ne le *transforme* pas
+
+Node 24 fait du *type stripping*, pas de la compilation. Il **refuse** :
+- les **décorateurs** (`@Injectable()`) ;
+- les **propriétés de paramètre** (`constructor(private readonly x: T)`) — l'idiome NestJS.
+
+**Conséquence :** tout code dont on veut tester la logique avec `node --test` doit vivre
+dans un fichier **sans framework**. C'est pourquoi ces fichiers sont séparés de leurs services :
+
+- `modules/audit/chain.ts` (calcul de hachage) ← séparé de `audit.service.ts`
+- `modules/fhir/search-plan.ts` (traduction en Drizzle) ← séparé de `fhir.repository.ts`
+
+Ces fichiers purs doivent aussi importer en **`.ts`**, pas `.js` (`rewriteRelativeImportExtensions`
+réécrit à l'émission). Un fichier compilé-seulement importe en `.js`.
+
+### 5.2 `paths` de tsconfig est une résolution de COMPILATION uniquement
+
+À l'exécution, Node ne connaît pas `@dmpn/fhir-domain`. La résolution passe par les
+**symlinks npm workspaces**, donc chaque lib consommée doit être une **vraie dépendance**
+déclarée dans le `package.json`, et le consommateur doit **neutraliser l'alias** :
+
+```jsonc
+"paths": {}   // sinon tsc compile les sources de la lib hors de son rootDir (TS6059)
+```
+
+Appliqué dans `apps/hospital-node/tsconfig.json` et `libs/mpi-matching/tsconfig.json`.
+Ordre de build : `npm run build:libs` **avant** l'app (contracts → mpi-matching → …).
+
+### 5.3 drizzle-kit ne doit JAMAIS générer le DDL
+
+Le schéma est écrit à la main en SQL. Il contient des objets que drizzle-kit **ne sait pas
+exprimer et supprimerait en silence** :
+
+- `RULE` neutralisant `DELETE` sur le clinique et `UPDATE`/`DELETE` sur l'audit ;
+- trigger d'historisation des versions ;
+- contrainte `EXCLUDE` (double-booking de lit impossible) ;
+- vue récursive `patient_effective_npi` ;
+- index partiels et GIN `jsonb_path_ops`.
+
+`apps/hospital-node/src/db/schema.ts` **décrit** la base, il ne la crée pas.
+`npm run db:verify:drift` échoue si les deux divergent — testé, il détecte vraiment.
+
+### 5.4 Pièges PostgreSQL rencontrés
+
+| Symptôme | Cause | Correctif appliqué |
+|---|---|---|
+| `l'expression de génération n'est pas immuable` | `texte::timestamptz` dépend du fuseau de session | fonction `fhir_instant()` : `::timestamp AT TIME ZONE 'UTC'` |
+| `42P08 text versus uuid` | PostgreSQL n'infère **qu'un seul type par paramètre** ; `$1` utilisé comme uuid *et* text | passer l'identifiant **deux fois**, `$1::uuid` et `$4::text` |
+| `erreur de syntaxe près de « ( »` sur `PRIMARY KEY` | les expressions sont interdites en PK | clé surrogate + `CREATE UNIQUE INDEX` sur l'expression |
+| `unaccent` refusé en colonne générée | non marqué IMMUTABLE | wrapper `unaccent_immutable()` avec `::regdictionary` |
+| Migrations non jouées par Docker | `initdb` **ne descend pas** dans les sous-dossiers | monter `./migrations/hospital` explicitement |
+
+**`TRUNCATE` contourne les `RULE`.** L'append-only n'est garanti au niveau SQL que contre
+`DELETE`. En production, le rôle applicatif ne doit être **ni propriétaire des tables ni
+détenteur de TRUNCATE** (un propriétaire peut aussi supprimer la RULE). Les scripts de
+vérification utilisent `TRUNCATE` pour leur nettoyage, précisément parce que `DELETE` ne fait rien.
+
+### 5.5 Pièges NestJS / Express
+
+- **`@UseGuards(X)` instancie le garde dans le module du CONTRÔLEUR**, pas dans celui qui le
+  déclare. Il faut exporter le garde **et toutes ses dépendances** (`AccessModule` réexporte
+  `TOKEN_VERIFIER` et `AuditModule`). Sinon : échec d'injection au démarrage, avec un message
+  qui pointe le module consommateur.
+- **Une route générique de premier niveau avale tout.** `@Get(':resourceType/:id')` monté à la
+  racine capturait `/admission/search`. La base FHIR est donc sous **`/fhir`** — convention des
+  vrais serveurs FHIR, et la collision disparaît définitivement.
+- **Express écrase l'ETag** par un hachage du corps. `app.set('etag', false)` : en FHIR l'ETag
+  doit porter `version_id` (verrouillage optimiste).
+- **L'œuf et la poule du contrôle d'accès.** Deux fois le même piège :
+  1. Le guichet cherche un patient qu'il ne connaît pas encore → impossible de borner la
+     requête à ce patient. D'où `DeskGuard`, dont l'exception n'est acceptable que parce
+     que ces routes ne renvoient **que des traits d'identité**.
+  2. Ouvrir une venue EST l'acte qui crée la relation de soin → exiger une venue
+     préexistante pour en créer une rendait le système inutilisable (découvert en
+     préparant la collection Postman). `isOpeningEncounter()` autorise cette création,
+     **bornée** : le praticien doit se désigner lui-même comme participant.
+- **Le pool PostgreSQL est fourni une seule fois** par `DatabaseModule` (`@Global`). Déclarer
+  `pgPoolProvider` dans plusieurs modules ouvrirait un pool par module.
+
+### 5.6 Piège cryptographique : la chaîne d'audit
+
+- **Sous concurrence, une chaîne de hachage naïve se scinde en silence** : deux transactions
+  lisent le même « dernier hachage ». `SELECT … FOR UPDATE` ne suffit pas (lecture fantôme).
+  → `pg_advisory_xact_lock` sérialise les écritures d'audit.
+- **La sérialisation doit être préfixée par longueur**, jamais concaténée avec un séparateur.
+  La justification de bris de glace est du texte libre : avec un espace comme séparateur,
+  `("a b","c")` et `("a","b c")` produisent le même hachage — deux accès interchangeables.
+
+### 5.7 Piège outillage (Bash sous Windows)
+
+- Les heredocs et `node -e "…"` contenant du **texte français accentué**, des `$`, des backticks
+  ou des apostrophes se font massacrer par le shell. Symptômes vus : `unexpected EOF`,
+  échappements mangés, **octet NUL injecté dans un fichier source**.
+  → Préférer l'outil `Write`, ou un script `.mjs` écrit dans un fichier puis exécuté.
+- `grep -c "^ℹ …"` échoue sur les caractères multi-octets : un `grep` qui ne matche pas
+  fait échouer toute la chaîne `&&`. Ne pas confondre avec un échec de test.
+- `psql … | head` masque le code retour de `psql`. Toujours tester `$?` séparément.
+
+---
+
+## 6. Conventions du projet
+
+- **Commentaires et tests en français.** Les commentaires expliquent *pourquoi*, pas *quoi* —
+  en particulier les arbitrages cliniques et les alternatives écartées.
+- **Les vérifications testent le comportement, pas la présence.** On ne vérifie pas qu'une
+  table existe : on vérifie que la contrainte **mord**. Un script qui ne peut pas échouer
+  ne vaut rien (le détecteur de dérive a été testé en y injectant une colonne fictive).
+- **Chaque script de vérification est rejouable** et nettoie ses données.
+- **Frontières de modules** : un module n'importe jamais en profondeur dans un autre.
+- Convention de commit : rien n'est committé sans demande explicite de l'utilisateur.
+  **Le dépôt a `git init` mais aucun commit à ce jour.**
+
+### Façon de travailler attendue (demandée explicitement)
+
+L'utilisateur veut **comprendre le code au fur et à mesure**, au niveau **« décisions et
+pièges »** : annoncer l'intention et le raisonnement **avant** d'écrire, expliquer les
+alternatives écartées et les pièges du domaine médical, **sans** paraphraser le code ligne à
+ligne ni expliquer les mécanismes de la stack. Livrer par tranches compréhensibles plutôt
+qu'en gros blocs. Le tableau de bord `docs/tableau-de-bord.html` est republié à la **même URL**
+à chaque étape.
+
+---
+
+## 7. Arbitrages en attente — ce sont des décisions politiques, pas techniques
+
+Ces constantes sont isolées et commentées. Elles devraient être validées par la tutelle,
+pas par un développeur :
+
+| Constante | Valeur | Où |
+|---|---|---|
+| Péremption du cache de consentement | **7 jours** | `care-context.service.ts` |
+| Seuil de rapprochement automatique | **18** | `libs/mpi-matching/src/matching.ts` |
+| Seuil de revue manuelle | **8** | idem |
+| Tolérance d'horloge des jetons | **30 s** | `libs/security/src/token.ts` |
+| **Fenêtre d'accès post-sortie** | **30 jours** | table `access_policy_setting` (en base, pas en dur) |
+
+**Décision de conception liée :** clore une venue fait basculer l'accès du praticien de
+« prise en charge en cours » vers la fenêtre post-sortie. Sans cette fenêtre, les équipes
+cesseraient de clore les venues pour garder l'accès — et l'hôpital perdrait la vision de
+ses lits occupés EN PLUS de sa traçabilité. Une règle qu'on contourne est pire qu'absente.
+
+**Décision de conception liée :** quand le consentement est inconnu ou périmé, l'accès est
+**accordé mais marqué dégradé** dans l'audit. Refuser un soin sur une panne réseau est le pire
+des trois comportements possibles. Ce compromis est documenté dans `003_consent_cache.sql`.
+
+---
+
+## 8. Suite logique
+
+1. **Prescriptions** et surtout **contrôle d'allergie** : prescrire sans vérifier les
+   `AllergyIntolerance` du patient est le manque le plus dangereux du système aujourd'hui.
+2. **Application `national-index`** : MPI (le moteur existe déjà dans `libs/mpi-matching`),
+   file d'identitovigilance, attribution du NPI.
+3. **Synchronisation réelle** : le publieur qui vide `sync_outbox` vers le national.
+   L'outbox est écrite mais rien ne la consomme aujourd'hui.
+4. **Frontend Angular** (PWA, consultation hors ligne).
+
+> Rappel de séquencement, délibéré : le partage inter-établissement arrive en **phase 3**.
+> Un système national qui ne rend d'abord aucun service localement n'est jamais adopté
+> par les soignants — et sans adoption, l'index national reste vide.

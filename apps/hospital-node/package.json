@@ -1,0 +1,30 @@
+{
+  "name": "@dmpn/hospital-node",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Noeud hospitalier — serveur FHIR R4 autonome, deploye dans chaque etablissement",
+  "main": "dist/main.js",
+  "scripts": {
+    "build": "tsc -p tsconfig.json",
+    "start": "node dist/main.js",
+    "start:dev": "tsc -p tsconfig.json && node dist/main.js",
+    "test": "node --test \"src/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@dmpn/fhir-domain": "*",
+    "@dmpn/security": "*",
+    "@nestjs/common": "^11.0.12",
+    "@nestjs/core": "^11.0.12",
+    "@nestjs/platform-express": "^11.0.12",
+    "drizzle-orm": "^0.45.2",
+    "pg": "^8.13.1",
+    "reflect-metadata": "^0.2.2",
+    "rxjs": "^7.8.1",
+    "@dmpn/mpi-matching": "*",
+    "@dmpn/contracts": "*"
+  },
+  "devDependencies": {
+    "@types/express": "^5.0.6",
+    "@types/pg": "^8.11.10"
+  }
+}

@@ -1,0 +1,46 @@
+{
+  "name": "dmpn",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "Dossier Medical Partage National - socle federe HL7 FHIR R4",
+  "workspaces": [
+    "libs/*",
+    "apps/hospital-node",
+    "apps/national-index",
+    "apps/web"
+  ],
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "build": "npm run build:libs && npm run build --workspace apps/hospital-node",
+    "test": "node --test \"libs/**/*.test.ts\" \"apps/**/*.test.ts\"",
+    "lint": "eslint .",
+    "hospital": "npm run build && node apps/hospital-node/dist/main.js",
+    "national": "npm run start:dev --workspace apps/national-index",
+    "web": "npm run start --workspace apps/web",
+    "db:up": "docker compose -f infra/docker-compose.yml up -d",
+    "db:migrate:hospital": "psql -w -U dmpn -h localhost -d dmpn_hospital -v ON_ERROR_STOP=1 -f infra/migrations/hospital/001_fhir_core.sql -f infra/migrations/hospital/002_admin_local.sql -f infra/migrations/hospital/003_consent_cache.sql -f infra/migrations/hospital/004_admission.sql -f infra/migrations/hospital/005_parcours.sql -f infra/migrations/hospital/seed_reference.sql",
+    "db:migrate:national": "psql -w -U dmpn -h localhost -d dmpn_national -v ON_ERROR_STOP=1 -f infra/migrations/national/001_identity_mpi.sql -f infra/migrations/national/002_directory_registry_consent.sql",
+    "db:migrate": "npm run db:migrate:hospital && npm run db:migrate:national",
+    "db:verify:hospital": "psql -w -U dmpn -h localhost -d dmpn_hospital -f infra/verify/hospital.sql",
+    "db:verify:national": "psql -w -U dmpn -h localhost -d dmpn_national -f infra/verify/national.sql",
+    "db:verify": "npm run db:verify:hospital && npm run db:verify:national",
+    "build:libs": "npm run build --workspace libs/contracts --workspace libs/mpi-matching --workspace libs/fhir-domain --workspace libs/security",
+    "db:verify:api": "bash infra/verify/fhir-api.sh",
+    "dev:keys": "node infra/verify/dev-keys.mjs",
+    "db:verify:access": "node infra/verify/access-control.mjs",
+    "verify": "npm run test && npm run db:verify && npm run db:verify:drift && npm run db:verify:api && npm run db:verify:access && npm run db:verify:admission && npm run db:verify:parcours",
+    "db:verify:drift": "node infra/verify/schema-drift.mjs",
+    "db:verify:admission": "node infra/verify/admission.mjs",
+    "dev:token": "node infra/dev/token.mjs",
+    "db:seed": "psql -w -U dmpn -h localhost -d dmpn_hospital -f infra/migrations/hospital/seed_reference.sql",
+    "db:verify:parcours": "node infra/verify/parcours.mjs"
+  },
+  "devDependencies": {
+    "@types/node": "^22.10.0",
+    "typescript": "^5.7.2",
+    "vitest": "^2.1.8"
+  }
+}

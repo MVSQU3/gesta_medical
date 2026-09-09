@@ -1,0 +1,36 @@
+{
+  "extends": "../../tsconfig.base.json",
+  "compilerOptions": {
+    // NestJS repose sur les décorateurs et sur les métadonnées de type émises
+    // par TypeScript pour son injection de dépendances. Le stripping natif de
+    // Node ne sait pas produire ces métadonnées : un vrai `tsc` est requis.
+    "module": "CommonJS",
+    "moduleResolution": "Node",
+    "experimentalDecorators": true,
+    "emitDecoratorMetadata": true,
+
+    // Les libs partagées importent en `./x.ts` (style natif Node). Cette
+    // option réécrit ces extensions en `.js` à l'émission, ce qui permet aux
+    // mêmes sources de tourner sous `node --test` sans build ET d'être
+    // compilées ici.
+    "allowImportingTsExtensions": true,
+    "rewriteRelativeImportExtensions": true,
+
+    "esModuleInterop": true,
+
+    // Les libs sont resolues comme de vraies dependances npm (symlink workspace),
+    // pas par un alias de compilation : ce qui compile est ce qui s executera.
+    "paths": {},
+
+    "rootDir": "src",
+    "outDir": "dist",
+    "sourceMap": true,
+    "types": ["node"]
+  },
+  "include": ["src/**/*.ts"],
+  "exclude": [
+    "**/*.test.ts",
+    "../../libs/**/*.test.ts",
+    "**/dist/**"
+  ]
+}

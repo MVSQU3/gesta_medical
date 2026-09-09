@@ -1,0 +1,39 @@
+# Pile locale d'un nœud hospitalier.
+# En production, un établissement fait tourner exactement cette pile
+# sur un serveur unique — c'est une contrainte de conception, pas un raccourci
+# de développement (cf. ARCHITECTURE.md §6).
+services:
+  postgres:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_DB: dmpn
+      POSTGRES_USER: dmpn
+      POSTGRES_PASSWORD: dmpn_dev_only
+    ports:
+      - '5432:5432'
+    volumes:
+      - pgdata:/var/lib/postgresql/data
+      # Les migrations sont jouées à l'initialisation du volume, par ordre
+      # alphabétique. On monte le sous-dossier `hospital` explicitement :
+      # initdb ne descend PAS dans les sous-répertoires, monter `./migrations`
+      # n'exécuterait rien du tout.
+      # Le schéma national se déploie séparément (autre base, autre serveur) :
+      # c'est la traduction en infrastructure de la séparation fédérée.
+      - ./migrations/hospital:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U dmpn -d dmpn']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  keycloak:
+    image: quay.io/keycloak/keycloak:26.0
+    command: start-dev
+    environment:
+      KC_BOOTSTRAP_ADMIN_USERNAME: admin
+      KC_BOOTSTRAP_ADMIN_PASSWORD: admin_dev_only
+    ports:
+      - '8080:8080'
+
+volumes:
+  pgdata:

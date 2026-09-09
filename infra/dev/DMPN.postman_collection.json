@@ -1,0 +1,1233 @@
+{
+  "info": {
+    "name": "DMPN — Nœud hospitalier",
+    "description": "Collection de test du nœud hospitalier DMPN.\n\nÀ lancer dans l'ordre : chaque requête enregistre ce dont la suivante a besoin (identifiant patient, venue, observation) dans les variables de la collection.\n\nAVANT DE COMMENCER :\n1. npm run dev:keys\n2. source .dev-env.sh && npm run hospital\n3. npm run dev:token --  --role physician        → coller dans la variable « token »\n4. npm run dev:token --  --role admin-clerk      → coller dans « tokenGuichet »\n\nLes jetons ne valent que contre la clé locale : ils sont inutilisables ailleurs.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    {
+      "key": "baseUrl",
+      "value": "http://localhost:3000"
+    },
+    {
+      "key": "token",
+      "value": "",
+      "description": "Jeton médecin — npm run dev:token"
+    },
+    {
+      "key": "tokenGuichet",
+      "value": "",
+      "description": "Jeton accueil — npm run dev:token -- --role admin-clerk"
+    },
+    {
+      "key": "tokenAutreMedecin",
+      "value": "",
+      "description": "npm run dev:token -- --practitioner pr-etranger"
+    },
+    {
+      "key": "patientId",
+      "value": ""
+    },
+    {
+      "key": "localPatientId",
+      "value": ""
+    },
+    {
+      "key": "encounterId",
+      "value": ""
+    },
+    {
+      "key": "observationId",
+      "value": ""
+    },
+    {
+      "key": "npi",
+      "value": "CI-aaaaaaaa-1111-4111-8111-abcdefabcdef"
+    },
+    {
+      "key": "encounterParcoursId",
+      "value": ""
+    }
+  ],
+  "item": [
+    {
+      "name": "0 — Découverte",
+      "item": [
+        {
+          "name": "Capacités du serveur (public)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 sans authentification : un client doit pouvoir se présenter', () => pm.response.to.have.status(200));",
+                  "const c = pm.response.json();",
+                  "pm.test('déclare un CapabilityStatement', () => pm.expect(c.resourceType).to.eql('CapabilityStatement'));",
+                  "console.log('Ressources servies :', c.rest[0].resource.map(r => r.type).join(', '));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/metadata",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "metadata"
+              ]
+            },
+            "description": "Seule route publique. Elle ne révèle aucune donnée patient.\n\nCette déclaration est générée depuis le MÊME registre que celui qui applique les filtres de recherche : elle ne peut pas mentir sur ce que le serveur sait faire."
+          }
+        },
+        {
+          "name": "Sans jeton → 401",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('401 : aucune donnée clinique sans jeton vérifié', () => pm.response.to.have.status(401));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation?patient=peu-importe",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "peu-importe"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "1 — Guichet (accueil)",
+      "item": [
+        {
+          "name": "Admettre un patient sans papiers",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 : un patient sans état civil peut être admis', () => pm.response.to.have.status(201));",
+                  "const p = pm.response.json();",
+                  "pm.collectionVariables.set('patientId', p.patientResourceId);",
+                  "pm.collectionVariables.set('localPatientId', p.id);",
+                  "pm.test('aucun NPI à ce stade — cas NORMAL, pas une anomalie', () => pm.expect(p.npi).to.eql(null));",
+                  "pm.test('le dossier part en file de rapprochement', () => pm.expect(p.npiStatus).to.eql('pending'));",
+                  "console.log('Numéro de dossier :', p.localNumber);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenGuichet}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"traits\": {\n    \"familyName\": \"Konan\",\n    \"givenName\": \"Salif\",\n    \"birthDate\": \"1979-08-03\",\n    \"gender\": \"male\",\n    \"motherName\": \"Kouamé Awa\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admission",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admission"
+              ]
+            },
+            "description": "Le nom de famille est le SEUL trait obligatoire. Ni papiers, ni date de naissance, ni réseau ne sont requis : un dispensaire isolé doit pouvoir enregistrer et soigner.\n\nLe numéro de dossier vient d'une séquence locale. Le NPI national sera rattaché plus tard."
+          }
+        },
+        {
+          "name": "Rechercher — avec une faute de frappe",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const r = pm.response.json();",
+                  "pm.test('trouve malgré la faute et l’accent manquant', () => pm.expect(r.total).to.be.above(0));",
+                  "pm.test('AUCUNE donnée clinique ne sort du guichet', () => {",
+                  "  const corps = JSON.stringify(r);",
+                  "  pm.expect(corps).to.not.include('Condition');",
+                  "  pm.expect(corps).to.not.include('valueQuantity');",
+                  "});"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenGuichet}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admission/search?q=Konan",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admission",
+                "search"
+              ],
+              "query": [
+                {
+                  "key": "q",
+                  "value": "Konan"
+                }
+              ]
+            },
+            "description": "Recherche trigramme, tolérante aux fautes de frappe et aux accents manquants — un agent tape de mémoire, sous pression.\n\nRÈGLE ABSOLUE : ces routes ne renvoient QUE des traits d'identité. C'est ce qui autorise le guichet à échapper au bornage patient."
+          }
+        },
+        {
+          "name": "Doublon détecté → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 : l’admission s’interrompt, RIEN n’est créé', () => pm.response.to.have.status(409));",
+                  "const r = pm.response.json();",
+                  "pm.test('les candidats sont montrés à l’agent', () => pm.expect(r.candidates.length).to.be.above(0));",
+                  "pm.test('le message dit comment passer outre', () => pm.expect(JSON.stringify(r)).to.include('confirmNew'));",
+                  "console.log('Meilleur candidat, score', r.candidates[0].score.toFixed(1), '—', r.candidates[0].localNumber);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenGuichet}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"traits\": {\n    \"familyName\": \"Konan\",\n    \"givenName\": \"Salifou\",\n    \"birthDate\": \"1979-08-03\",\n    \"gender\": \"male\",\n    \"motherName\": \"Kouamé Awa\"\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admission",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admission"
+              ]
+            },
+            "description": "Le 409 n'est PAS une erreur : c'est une question posée à l'agent.\n\nRien n'est créé tant qu'il n'a pas tranché. Créer d'abord et fusionner ensuite serait plus simple à coder et bien pire en pratique — une fusion est une opération d'identitovigilance, pas un rattrapage.\n\nRejouer avec « confirmNew »: true pour créer quand même ; ce qui a été proposé sera journalisé."
+          }
+        },
+        {
+          "name": "File d'attente de rapprochement NPI",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log('Dossiers en attente de NPI :', pm.response.json().total);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenGuichet}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/admission/pending-npi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admission",
+                "pending-npi"
+              ]
+            },
+            "description": "Dossiers créés hors ligne, pas encore rattachés au NPI national.\n\nUne file qui grossit indéfiniment signale une coupure réseau durable que personne ne verrait autrement."
+          }
+        },
+        {
+          "name": "Rattacher le NPI national",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('le statut passe à « matched »', () => pm.expect(pm.response.json().npiStatus).to.eql('matched'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenGuichet}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"npi\": \"{{npi}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/admission/{{localPatientId}}/npi",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "admission",
+                "{{localPatientId}}",
+                "npi"
+              ]
+            },
+            "description": "Le NPI est écrit dans le dossier local ET dans les identifiants de la ressource FHIR Patient — c'est là que le contrôle d'accès le cherche pour évaluer le consentement.\n\nOublier la seconde écriture laisserait le patient éternellement « consentement inconnu »."
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 — Parcours de soin",
+      "item": [
+        {
+          "name": "Lecture AVANT prise en charge → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 : un rôle « médecin » ne suffit PAS', () => pm.response.to.have.status(403));",
+                  "pm.test('le refus est motivé, pas opaque', () => pm.expect(pm.response.json().message).to.match(/prise en charge/i));",
+                  "console.log('Motif du refus :', pm.response.json().message);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                }
+              ]
+            },
+            "description": "La question n'est pas « êtes-vous médecin ? » mais « soignez-vous CE patient ? ».\n\nUn médecin n'a pas à consulter le dossier d'un patient dont il ne s'occupe pas."
+          }
+        },
+        {
+          "name": "Ouvrir la prise en charge",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 : ouvrir une venue EST l’acte qui crée la relation de soin', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('encounterId', pm.response.json().id);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/fhir+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resourceType\": \"Encounter\",\n  \"status\": \"in-progress\",\n  \"class\": { \"code\": \"IMP\" },\n  \"subject\": { \"reference\": \"Patient/{{patientId}}\" },\n  \"participant\": [\n    { \"individual\": { \"reference\": \"Practitioner/pr-kouame\" } }\n  ]\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Encounter",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Encounter"
+              ]
+            },
+            "description": "EXCEPTION RAISONNÉE au bornage : exiger une venue préexistante pour en créer une rendrait le système inutilisable.\n\nElle est bornée : le praticien doit se désigner LUI-MÊME comme participant. Il déclare donc explicitement « je prends ce patient en charge » — acte tracé et opposable. Cela ne surmonte ni une opposition du patient, ni le cloisonnement des données sensibles."
+          }
+        },
+        {
+          "name": "Lecture APRÈS prise en charge → 200",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : la relation de soin est établie', () => pm.response.to.have.status(200));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "name": "Enregistrer une constante (température)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201', () => pm.response.to.have.status(201));",
+                  "const o = pm.response.json();",
+                  "pm.collectionVariables.set('observationId', o.id);",
+                  "pm.test('la ressource porte son id dans son corps (exigence FHIR)', () => pm.expect(o.id).to.be.a('string'));",
+                  "pm.test('version initiale = 1', () => pm.expect(o.meta.versionId).to.eql('1'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/fhir+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resourceType\": \"Observation\",\n  \"status\": \"final\",\n  \"subject\": { \"reference\": \"Patient/{{patientId}}\" },\n  \"encounter\": { \"reference\": \"Encounter/{{encounterId}}\" },\n  \"effectiveDateTime\": \"2026-09-09T10:00:00\",\n  \"code\": { \"coding\": [{ \"system\": \"http://loinc.org\", \"code\": \"8310-5\", \"display\": \"Température corporelle\" }] },\n  \"valueQuantity\": { \"value\": 38.4, \"unit\": \"Cel\" }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ]
+            },
+            "description": "Code LOINC obligatoire : ne jamais inventer de nomenclature maison. Un code local rend impossible toute comparaison et tout indicateur de santé publique."
+          }
+        },
+        {
+          "name": "Amender l'observation (jamais écraser)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('la version passe à 2', () => pm.expect(pm.response.json().meta.versionId).to.eql('2'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/fhir+json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resourceType\": \"Observation\",\n  \"id\": \"{{observationId}}\",\n  \"status\": \"amended\",\n  \"subject\": { \"reference\": \"Patient/{{patientId}}\" },\n  \"effectiveDateTime\": \"2026-09-09T10:00:00\",\n  \"code\": { \"coding\": [{ \"system\": \"http://loinc.org\", \"code\": \"8310-5\" }] },\n  \"valueQuantity\": { \"value\": 38.6, \"unit\": \"Cel\" }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation/{{observationId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation",
+                "{{observationId}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Historique — les deux versions subsistent",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "const b = pm.response.json();",
+                  "pm.test('append-only : la version initiale est conservée', () => pm.expect(b.total).to.eql(2));",
+                  "console.log(b.entry.map(e => 'v' + e.resource.meta.versionId + ' ' + e.resource.status).join('  |  '));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation/{{observationId}}/_history",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation",
+                "{{observationId}}",
+                "_history"
+              ]
+            },
+            "description": "Une donnée clinique n'est JAMAIS écrasée ni supprimée. La base refuse physiquement le DELETE (RULE), et chaque modification archive la version précédente avec son auteur.\n\nC'est aussi ce qui rend la synchronisation hors ligne sans conflit d'écriture."
+          }
+        },
+        {
+          "name": "Recherche par code clinique",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log('Résultats :', pm.response.json().total);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}&code=8310-5&_sort=-date",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                },
+                {
+                  "key": "code",
+                  "value": "8310-5"
+                },
+                {
+                  "key": "_sort",
+                  "value": "-date"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
+    {
+      "name": "2 bis — Parcours de soin (venue, lit, sortie)",
+      "item": [
+        {
+          "name": "Ouvrir une venue avec un lit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 : la venue est ouverte et le lit attribué', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('encounterParcoursId', pm.response.json().encounterId);",
+                  "console.log('Lit :', JSON.stringify(pm.response.json().lit));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientResourceId\": \"{{patientId}}\",\n  \"classe\": \"IMP\",\n  \"motif\": \"Douleur abdominale\",\n  \"wardCode\": \"CHIR-A\",\n  \"bedLabel\": \"Lit 1\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/parcours/venues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parcours",
+                "venues"
+              ]
+            },
+            "description": "Plus lisible que POST /fhir/Encounter : l'intention métier produit la ressource FHIR correcte, et le praticien y est automatiquement désigné participant.\n\nExige un service CHIR-A avec un « Lit 1 » en base."
+          }
+        },
+        {
+          "name": "Même lit, autre patient → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 : la base refuse physiquement le double-booking', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientResourceId\": \"{{patientId}}\",\n  \"classe\": \"IMP\",\n  \"wardCode\": \"CHIR-A\",\n  \"bedLabel\": \"Lit 1\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/parcours/venues",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parcours",
+                "venues"
+              ]
+            },
+            "description": "La contrainte EXCLUDE de bed_assignment rend le double-booking impossible au niveau de la base, pas seulement du code."
+          }
+        },
+        {
+          "name": "Tableau du service",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('aucun diagnostic dans le tableau de service', () => pm.expect(JSON.stringify(pm.response.json())).to.not.include('Condition'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parcours/venues/actives",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parcours",
+                "venues",
+                "actives"
+              ]
+            },
+            "description": "Identité et logistique uniquement. Un tableau affiché dans un couloir ne doit pas exposer les pathologies."
+          }
+        },
+        {
+          "name": "Frise chronologique du dossier",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "console.log('Motif d accès :', pm.response.json().motifAcces);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parcours/patients/{{patientId}}/frise",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parcours",
+                "patients",
+                "{{patientId}}",
+                "frise"
+              ]
+            },
+            "description": "La réponse indique le MOTIF de l accès (prise en charge en cours, désignation, suites de sortie). Le même motif figure dans le journal d audit."
+          }
+        },
+        {
+          "name": "Sortie : clore et libérer le lit",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('le lit est libéré', () => pm.expect(pm.response.json().litLibere).to.eql(true));",
+                  "console.log(pm.response.json().avertissement);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": \"home\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/parcours/venues/{{encounterParcoursId}}/sortie",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parcours",
+                "venues",
+                "{{encounterParcoursId}}",
+                "sortie"
+              ]
+            },
+            "description": "Clore la venue ET libérer le lit, dans une seule transaction. Les découpler garantirait qu un lit reste occupé par un patient sorti depuis trois semaines.\n\nL accès du praticien bascule alors en fenêtre post-sortie (30 jours, paramétrés en base)."
+          }
+        },
+        {
+          "name": "Reclore → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 : une date de sortie ne se réécrit pas', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"motif\": \"home\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/parcours/venues/{{encounterParcoursId}}/sortie",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parcours",
+                "venues",
+                "{{encounterParcoursId}}",
+                "sortie"
+              ]
+            },
+            "description": "La date de sortie est une information médico-légale : la réécrire en silence serait inacceptable."
+          }
+        },
+        {
+          "name": "Accès APRÈS la sortie (fenêtre)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : l accès persiste dans la fenêtre post-sortie', () => pm.response.to.have.status(200));",
+                  "pm.test('mais le motif dit la vérité', () => pm.expect(pm.response.json().motifAcces).to.match(/close/i));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/parcours/patients/{{patientId}}/frise",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "parcours",
+                "patients",
+                "{{patientId}}",
+                "frise"
+              ]
+            },
+            "description": "Couper l accès à la seconde où la venue est close rendrait impossible de rédiger le courrier de sortie ou de recevoir un résultat tardif — et pousserait les équipes à ne jamais clore les venues."
+          }
+        }
+      ]
+    },
+    {
+      "name": "3 — Ce que le serveur REFUSE (et pourquoi)",
+      "item": [
+        {
+          "name": "Requête non bornée → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 : une requête non bornée est une extraction', () => pm.response.to.have.status(403));",
+                  "console.log(pm.response.json().message);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ]
+            },
+            "description": "Sans paramètre patient, cette requête balaierait tout l'établissement.\n\nDans un dossier médical, une requête non bornée n'est pas une consultation : c'est une extraction. C'est la forme que prend une fuite de masse."
+          }
+        },
+        {
+          "name": "Paramètre non supporté → 400 (jamais ignoré)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('400 : refusé explicitement', () => pm.response.to.have.status(400));",
+                  "console.log(pm.response.json().issue[0].diagnostics);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}&_include=Observation:patient",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                },
+                {
+                  "key": "_include",
+                  "value": "Observation:patient"
+                }
+              ]
+            },
+            "description": "LE point le plus important de l'API.\n\nUn serveur FHIR classique IGNORE les paramètres qu'il ne connaît pas. En clinique c'est dangereux : « ?patient=X&code=1234 » renverrait TOUTES les observations du patient en se faisant passer pour un résultat filtré. Le praticien croirait avoir posé une question.\n\nOn refuse, en nommant le paramètre et la raison."
+          }
+        },
+        {
+          "name": "Tentative d'injection SQL → inerte",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('la charge est traitée comme une donnée, pas comme du SQL', () => pm.expect([200, 403]).to.include(pm.response.code));",
+                  "pm.test('le serveur reste debout', () => pm.expect(pm.response.code).to.not.eql(500));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation?patient=abc'; DROP TABLE fhir_resource; --",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "abc'; DROP TABLE fhir_resource; --"
+                }
+              ]
+            },
+            "description": "Toute valeur client part en paramètre lié, jamais dans le texte de la requête. Vérifié sur le SQL réellement émis par Drizzle (voir search-plan.test.ts)."
+          }
+        },
+        {
+          "name": "Autre médecin, sans relation de soin → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAutreMedecin}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                }
+              ]
+            },
+            "description": "Nécessite un jeton d'un AUTRE praticien :\nnpm run dev:token -- --practitioner pr-etranger"
+          }
+        },
+        {
+          "name": "Bris de glace — urgence vitale",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200 : l’accès est forcé, et tracé', () => pm.response.to.have.status(200));",
+                  "console.log('Accès accordé en bris de glace — alerte et notification patient déclenchées.');"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAutreMedecin}}"
+              },
+              {
+                "key": "x-dmpn-break-glass",
+                "value": "Patient inconscient aux urgences, pronostic vital engagé"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                }
+              ]
+            },
+            "description": "Un patient inconscient n'a rien consenti. Refuser l'accès le tuerait.\n\nLe bris de glace exige une justification sérieuse (essayez « urgence » seul → 403), déclenche une alerte, notifie le patient, et laisse une trace indélébile revue systématiquement.\n\nSans ce dispositif, les équipes se partageraient les mots de passe — et toute la traçabilité s'effondrerait."
+          }
+        },
+        {
+          "name": "Bris de glace sans justification → 403",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('403 : une justification vide vide le dispositif de son sens', () => pm.response.to.have.status(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{tokenAutreMedecin}}"
+              },
+              {
+                "key": "x-dmpn-break-glass",
+                "value": "urgence"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Observation"
+              ],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                }
+              ]
+            },
+            "description": "Une justification trop courte rend la revue a posteriori impossible et transforme le bris de glace en contournement de routine."
+          }
+        },
+        {
+          "name": "Type de ressource non servi → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404, pas 403 : « n’existe pas » n’est pas « interdit »', () => pm.response.to.have.status(404));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/Licorne/123",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "fhir",
+                "Licorne",
+                "123"
+              ]
+            }
+          }
+        }
+      ]
+    }
+  ]
+}
