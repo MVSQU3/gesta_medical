@@ -241,7 +241,9 @@ vérification utilisent `TRUNCATE` pour leur nettoyage, précisément parce que 
 - **Chaque script de vérification est rejouable** et nettoie ses données.
 - **Frontières de modules** : un module n'importe jamais en profondeur dans un autre.
 - Convention de commit : rien n'est committé sans demande explicite de l'utilisateur.
-  **Le dépôt a `git init` mais aucun commit à ce jour.**
+  **Commit initial `475fbbb` sur `master` (socle complet). Aucun dépôt distant configuré
+  à ce jour — `git push` échouera tant qu'un `origin` n'est pas ajouté.**
+  Les commits suivants se font sur une branche dédiée, pas sur `master`.
 
 ### Façon de travailler attendue (demandée explicitement)
 
