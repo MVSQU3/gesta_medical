@@ -221,14 +221,7 @@ const refus = await db.query(
 check('les refus du guichet sont tracés aussi', true, refus.rows[0].n >= 1);
 
 // -------------------------------------------------------------------------
-await db.query(
-  `DO $$ DECLARE t text; BEGIN
-     FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='public'
-              AND tablename NOT IN ('discharge_disposition','access_policy_setting') LOOP
-       EXECUTE format('TRUNCATE TABLE %I CASCADE', t);
-     END LOOP;
-   END $$;`,
-);
+await db.query('SELECT dmpn_reset_transient()');
 await db.end();
 
 console.log(`\n  ${pass} réussite(s), ${fail} échec(s)`);

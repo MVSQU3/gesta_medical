@@ -584,7 +584,7 @@
         ><span class="dot"></span>Moteurs métier partiels</span
       >
       <span class="pill wait"
-        ><span class="dot"></span>NestJS — FHIR + contrôle d’accès</span
+        ><span class="dot"></span>NestJS — nœud hospitalier complet</span
       >
       <span class="pill none"
         ><span class="dot"></span>Angular — non démarré</span
@@ -603,18 +603,18 @@
     <div class="gauges">
       <article class="gauge">
         <h3>Modèle de données</h3>
-        <div class="val">21 <small>tables</small></div>
+        <div class="val">30 <small>tables</small></div>
         <div class="bar">
           <span style="width: 100%; background: var(--ok)"></span>
         </div>
         <p>
-          10 côté hôpital, 11 côté national. Migrations appliquées et rejouables
+          19 côté hôpital, 11 côté national. Migrations appliquées et rejouables
           sur PostgreSQL 18.
         </p>
       </article>
       <article class="gauge">
         <h3>Garanties vérifiées</h3>
-        <div class="val">181 <small>vérifications</small></div>
+        <div class="val">228 <small>vérifications</small></div>
         <div class="bar">
           <span style="width: 100%; background: var(--ok)"></span>
         </div>
@@ -630,7 +630,7 @@
           <span style="width: 60%; background: var(--wait)"></span>
         </div>
         <p>
-          <code>hospital-node</code> sert le FHIR et applique l’ABAC. Restent
+          <code>hospital-node</code> couvre admission, soins et prescription. Restent
           <code>national-index</code> et le frontend Angular.
         </p>
       </article>
@@ -1286,7 +1286,7 @@
 
   <footer>
     <span
-      >Mis à jour le 9 septembre 2026 · parcours de soin · NestJS · Angular ·
+      >Mis à jour le 10 septembre 2026 · contrôle d’allergie · NestJS · Angular ·
       PostgreSQL 18 · Drizzle · HL7 FHIR R4</span
     >
     <span

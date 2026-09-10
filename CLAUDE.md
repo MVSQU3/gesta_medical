@@ -68,7 +68,7 @@ export PATH="/c/Program Files/PostgreSQL/18/bin:$PATH"
 export PGPASSWORD=dmpn_dev_only
 npm run dev:keys && source .dev-env.sh
 npm run hospital          # http://localhost:3000
-npm run verify            # les 6 suites, 148 vérifications
+npm run verify            # les 7 suites, 228 vérifications
 ```
 
 ---
@@ -84,19 +84,22 @@ apps/
     src/modules/audit/    journal à chaîne de hachage
     src/modules/identity/ admission, recherche guichet, file NPI → base /admission
     src/modules/parcours/  venues, lits, sortie, frise            → base /parcours
+    src/modules/prescription/ ordonnances + contrôle d'allergie     → base /prescriptions
   national-index/         MPI, registre, consentement — PAS ENCORE D'APPLICATION
   web/                    Angular — PAS ENCORE COMMENCÉ
 libs/
   contracts/              DTOs partagés (Npi, IdentityTraits…)
   fhir-domain/            validation de recherche FHIR, types, OperationOutcome
+  clinical-safety/        contrôle d'allergie — fonction PURE, rejouable a posteriori
   mpi-matching/           moteur de rapprochement — PARTAGÉ local ET national
   security/               vérification JWT, politique ABAC
 infra/
   migrations/hospital/    001 FHIR · 002 admin · 003 consentement · 004 admission · 005 parcours
+                          006 prescription · 007 reset (registre reference_table)
                           seed_reference.sql — données de PARAMÉTRAGE, à rejouer après tout nettoyage
   migrations/national/    001 MPI · 002 annuaire/registre/consentement
   verify/                 scripts de vérification comportementale
-docs/DATA-MODEL.md        modèle de données complet (24 tables)
+docs/DATA-MODEL.md        modèle de données complet (30 tables : 19 hospitalier + 11 national)
 ARCHITECTURE.md           décisions structurantes, topologie, feuille de route
 docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque màj)
 ```
@@ -109,23 +112,25 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 | `/fhir/metadata` | aucun | CapabilityStatement, public |
 | `/admission/*` | `DeskGuard` | Guichet. **Traits d'identité UNIQUEMENT, jamais de clinique.** |
 | `/parcours/*` | `DeskGuard` + `ClinicalAccessService` | Parcours de soin. ABAC demandé **explicitement** par route (voir §5.5). |
+| `/prescriptions/*` | `DeskGuard` + `ClinicalAccessService` | Ordonnances. Contrôle d'allergie bloquant, passage outre justifié et journalisé. |
 
 ---
 
 ## 4. État réel
 
-**181 vérifications, toutes exécutées** (jamais déclaratives) : 66 tests TypeScript ·
-19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours de soin.
+**228 vérifications, toutes exécutées** (jamais déclaratives) : 84 tests TypeScript ·
+19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours · 29 prescription.
 
 | Fait | Pas fait |
 |---|---|
-| Schéma complet (24 tables), vérifié sur PostgreSQL 18 | Application `national-index` (aucun code) |
+| Schéma complet (30 tables), vérifié sur PostgreSQL 18 | Application `national-index` (aucun code) |
 | Serveur FHIR : CRUD, recherche, historique, capacités | Frontend Angular (rien) |
-| Authentification OIDC + ABAC + bris de glace | Parcours de soin (venues, prescriptions) |
+| Authentification OIDC + ABAC + bris de glace | Publication réelle de l’outbox vers le national |
 | Audit à chaîne de hachage | Synchronisation réelle vers le national (outbox écrite, pas publiée) |
 | Admission, recherche guichet, détection de doublons, file NPI | Profils FHIR formels (`StructureDefinition`) |
-| Parcours : venue, lit, sortie, frise, fenêtre post-sortie | Prescriptions (`MedicationRequest` passe par l'API FHIR brute) |
-| Collection Postman + guide de démarrage | Contrôle d'allergie à la prescription — **manque dangereux, à traiter** |
+| Parcours : venue, lit, sortie, frise, fenêtre post-sortie | Table de réactions croisées **non validée par un pharmacien** |
+| Prescription + contrôle d'allergie gradué, passage outre tracé | Interactions médicamenteuses, posologie, adaptation rénale |
+| Collection Postman + guide de démarrage | Frise patient inter-établissement |
 
 ---
 
@@ -210,7 +215,19 @@ vérification utilisent `TRUNCATE` pour leur nettoyage, précisément parce que 
 - **Le pool PostgreSQL est fourni une seule fois** par `DatabaseModule` (`@Global`). Déclarer
   `pgPoolProvider` dans plusieurs modules ouvrirait un pool par module.
 
-### 5.6 Piège cryptographique : la chaîne d'audit
+### 5.6 Données de référence : ne jamais lister les exceptions dans les scripts
+
+Chaque script de vérification vidait la base avec une liste d'exceptions écrite en dur.
+Cinq scripts, cinq copies. Ajouter le formulaire médicamenteux aurait obligé à éditer les
+cinq — et en oublier un vidait le formulaire, avec un échec au message trompeur
+(« médicament absent du formulaire »).
+
+La connaissance « cette table est du paramétrage » appartient à la table, pas aux scripts.
+Elle est donc **inscrite en base** : registre `reference_table` + fonction
+`dmpn_reset_transient()` (migration 007). Une nouvelle table de référence s'enregistre
+dans sa propre migration ; aucun script n'a plus rien à savoir.
+
+### 5.7 Piège cryptographique : la chaîne d'audit
 
 - **Sous concurrence, une chaîne de hachage naïve se scinde en silence** : deux transactions
   lisent le même « dernier hachage ». `SELECT … FOR UPDATE` ne suffit pas (lecture fantôme).
@@ -219,7 +236,7 @@ vérification utilisent `TRUNCATE` pour leur nettoyage, précisément parce que 
   La justification de bris de glace est du texte libre : avec un espace comme séparateur,
   `("a b","c")` et `("a","b c")` produisent le même hachage — deux accès interchangeables.
 
-### 5.7 Piège outillage (Bash sous Windows)
+### 5.8 Piège outillage (Bash sous Windows)
 
 - Les heredocs et `node -e "…"` contenant du **texte français accentué**, des `$`, des backticks
   ou des apostrophes se font massacrer par le shell. Symptômes vus : `unexpected EOF`,
@@ -268,11 +285,20 @@ pas par un développeur :
 | Seuil de revue manuelle | **8** | idem |
 | Tolérance d'horloge des jetons | **30 s** | `libs/security/src/token.ts` |
 | **Fenêtre d'accès post-sortie** | **30 jours** | table `access_policy_setting` (en base, pas en dur) |
+| **Blocage d'une prescription** | criticité `high` uniquement | `libs/clinical-safety` |
+| **Réactions croisées** | **aucune validée** | table `allergy_cross_reactivity` |
 
 **Décision de conception liée :** clore une venue fait basculer l'accès du praticien de
 « prise en charge en cours » vers la fenêtre post-sortie. Sans cette fenêtre, les équipes
 cesseraient de clore les venues pour garder l'accès — et l'hôpital perdrait la vision de
 ses lits occupés EN PLUS de sa traçabilité. Une règle qu'on contourne est pire qu'absente.
+
+**⚠ À FAIRE VALIDER PAR UN PHARMACIEN.** La table `allergy_cross_reactivity` est un point
+de départ technique, pas une base de connaissance pharmacologique. `validated_by` est NULL
+sur toutes ses lignes, et le code en tient compte : **une règle non validée alerte, elle ne
+bloque jamais**. Bloquer une prescription sur une base que personne n'a relue ferait porter
+au médecin une décision dont le système ne répond pas. Ne pas présenter ce dispositif comme
+une aide à la décision clinique certifiée.
 
 **Décision de conception liée :** quand le consentement est inconnu ou périmé, l'accès est
 **accordé mais marqué dégradé** dans l'audit. Refuser un soin sur une panne réseau est le pire
@@ -282,8 +308,9 @@ des trois comportements possibles. Ce compromis est documenté dans `003_consent
 
 ## 8. Suite logique
 
-1. **Prescriptions** et surtout **contrôle d'allergie** : prescrire sans vérifier les
-   `AllergyIntolerance` du patient est le manque le plus dangereux du système aujourd'hui.
+1. **Faire valider les réactions croisées** par un pharmacien, puis passer `validated_by` —
+   c'est ce qui permettra aux croisements de bloquer, pas seulement d'alerter.
+   Ensuite : interactions médicamenteuses, posologie, adaptation à la fonction rénale.
 2. **Application `national-index`** : MPI (le moteur existe déjà dans `libs/mpi-matching`),
    file d'identitovigilance, attribution du NPI.
 3. **Synchronisation réelle** : le publieur qui vide `sync_outbox` vers le national.

@@ -18,15 +18,16 @@ Deux documents de référence :
 - 📐 **[ARCHITECTURE.md](ARCHITECTURE.md)** — décisions structurantes, topologie,
   sécurité, feuille de route.
 - 🗃️ **[docs/DATA-MODEL.md](docs/DATA-MODEL.md)** — modèle de données complet :
-  les 24 tables, le catalogue des ressources FHIR, les terminologies, et le
+  les 30 tables, le catalogue des ressources FHIR, les terminologies, et le
   cycle de vie du NPI.
 
 ---
 
 ## État actuel
 
-Le socle porteur est écrit et testé ; les applications NestJS/Angular restent à
-échafauder.
+Le nœud hospitalier est fonctionnel de bout en bout : admission, parcours de soin,
+prescription avec contrôle d'allergie. L'index national et le frontend Angular
+restent à écrire.
 
 | Composant | Fichier | État |
 |---|---|---|
@@ -42,6 +43,8 @@ Le socle porteur est écrit et testé ; les applications NestJS/Angular restent 
 | Vérification JWT / OIDC | [`libs/security/src/token.ts`](libs/security/src/token.ts) | ✅ 13 tests |
 | Garde ABAC + bris de glace | [`apps/hospital-node/src/modules/access/`](apps/hospital-node/src/modules/access/) | ✅ 20 vérifs |
 | Audit à chaîne de hachage | [`apps/hospital-node/src/modules/audit/`](apps/hospital-node/src/modules/audit/) | ✅ 6 tests |
+| Contrôle d'allergie (fonction pure) | [`libs/clinical-safety/`](libs/clinical-safety/) | ✅ 18 tests |
+| Prescription + passage outre tracé | [`apps/hospital-node/src/modules/prescription/`](apps/hospital-node/src/modules/prescription/) | ✅ 29 vérifs |
 | Module admission / identité locale | [`apps/hospital-node/src/modules/identity/`](apps/hospital-node/src/modules/identity/) | ✅ 29 vérifs |
 | Moteur de rapprochement (partagé) | [`libs/mpi-matching/`](libs/mpi-matching/) | ✅ 7 tests |
 | Parcours de soin (venue, lit, sortie, frise) | [`apps/hospital-node/src/modules/parcours/`](apps/hospital-node/src/modules/parcours/) | ✅ 28 vérifs |
@@ -58,7 +61,7 @@ node --test "libs/**/*.test.ts" "apps/**/*.test.ts"
 
 ## Base de données
 
-Schéma **vérifié sur PostgreSQL 18** : 26 tables, et 181 vérifications exécutées
+Schéma **vérifié sur PostgreSQL 18** : 30 tables, et 228 vérifications exécutées
 en tout (jamais déclaratives).
 
 ### Première installation
@@ -125,6 +128,8 @@ apps/
 libs/
   contracts/        DTOs partagés backend ↔ frontend
   fhir-domain/      Types et validation des ressources FHIR
+  clinical-safety/  Contrôle d'allergie (fonction pure)
+  mpi-matching/     Rapprochement d'identité, partagé local et national
   security/         Authentification, ABAC, consentement, bris de glace
   sync/             Outbox, publication, réconciliation
 infra/              Migrations SQL, docker-compose

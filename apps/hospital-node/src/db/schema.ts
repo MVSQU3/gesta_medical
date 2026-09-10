@@ -263,3 +263,61 @@ export const accessPolicySetting = pgTable('access_policy_setting', {
   rationale: text('rationale').notNull(),
   updatedAt: timestamp('updated_at', { withTimezone: true }).notNull().defaultNow(),
 });
+
+// ---------------------------------------------------------------------------
+// Prescription et sécurité médicamenteuse
+// ---------------------------------------------------------------------------
+
+/**
+ * Formulaire national, codé ATC.
+ *
+ * Le code ATC n'est pas décoratif : sans lui, aucun contrôle d'allergie
+ * n'est possible. Un médicament saisi en texte libre ne se rapproche
+ * d'aucune allergie enregistrée.
+ */
+export const medication = pgTable('medication', {
+  code: text('code').primaryKey(),
+  label: text('label').notNull(),
+  atcCode: text('atc_code').notNull(),
+  form: text('form'),
+  strength: text('strength'),
+  isEssential: boolean('is_essential').notNull().default(false),
+  active: boolean('active').notNull().default(true),
+});
+
+/**
+ * Réactions croisées entre classes ATC voisines.
+ *
+ * Complète le préfixe ATC, qui ne détecte que les croisements INTERNES à
+ * une classe. `validatedBy` NULL = règle non relue par un pharmacien : elle
+ * peut alerter, jamais bloquer (voir libs/clinical-safety).
+ */
+export const allergyCrossReactivity = pgTable('allergy_cross_reactivity', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  allergenAtc: text('allergen_atc').notNull(),
+  reactiveAtc: text('reactive_atc').notNull(),
+  likelihood: text('likelihood').notNull(),
+  rationale: text('rationale').notNull(),
+  validatedBy: text('validated_by'),
+  validatedAt: timestamp('validated_at', { withTimezone: true }),
+});
+
+/**
+ * Passages outre une alerte d'allergie.
+ *
+ * Trace de gouvernance clinique : sans elle, impossible de distinguer un
+ * contournement justifié d'un clic réflexe, ni de mesurer la fatigue
+ * d'alerte — un taux de passage outre très élevé accuse les règles, pas
+ * les prescripteurs.
+ */
+export const prescriptionOverride = pgTable('prescription_override', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  createdAt: timestamp('created_at', { withTimezone: true }).notNull().defaultNow(),
+  prescriber: text('prescriber').notNull(),
+  prescriberOrg: text('prescriber_org').notNull(),
+  patientNpi: text('patient_npi'),
+  resourceId: uuid('resource_id'),
+  medicationCode: text('medication_code').notNull(),
+  alerts: jsonb('alerts').notNull().$type<unknown[]>(),
+  justification: text('justification').notNull(),
+});

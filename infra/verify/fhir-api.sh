@@ -130,7 +130,7 @@ check "aucune valeur clinique ne fuit dans l'outbox" "0" \
   "$(psql "${PSQL_ARGS[@]}" -c "select count(*) from sync_outbox where payload::text ilike '%valueQuantity%';")"
 
 # --- Nettoyage : TRUNCATE, car DELETE est neutralisé par les RULE --------
-psql "${PSQL_ARGS[@]}" -c "DO \$\$ DECLARE t text; BEGIN FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('discharge_disposition','access_policy_setting') LOOP EXECUTE format('TRUNCATE TABLE %I CASCADE', t); END LOOP; END \$\$;" >/dev/null 2>&1
+psql "${PSQL_ARGS[@]}" -c "SELECT dmpn_reset_transient();" >/dev/null 2>&1
 
 echo ""
 echo "  $pass réussite(s), $fail échec(s)"

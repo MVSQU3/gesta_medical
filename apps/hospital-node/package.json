@@ -21,7 +21,8 @@
     "reflect-metadata": "^0.2.2",
     "rxjs": "^7.8.1",
     "@dmpn/mpi-matching": "*",
-    "@dmpn/contracts": "*"
+    "@dmpn/contracts": "*",
+    "@dmpn/clinical-safety": "*"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",

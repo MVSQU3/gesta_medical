@@ -99,6 +99,8 @@ Le serveur écoute sur **http://localhost:3000**.
 | `/fhir/*` | Ressources cliniques FHIR |
 | `/fhir/metadata` | Capacités du serveur — **seule route publique** |
 | `/admission/*` | Guichet : admission, recherche, file NPI |
+| `/parcours/*` | Venues, lits, sortie, frise du patient |
+| `/prescriptions/*` | Ordonnances, avec contrôle d'allergie |
 
 Test rapide :
 
@@ -162,16 +164,18 @@ Serveur démarré, dans un autre terminal :
 export PGPASSWORD=dmpn_dev_only && npm run verify
 ```
 
-Enchaîne les six suites — 148 vérifications, toutes exécutées :
+Enchaîne les sept suites — 228 vérifications, toutes exécutées :
 
 | Suite | Contenu |
 |---|---|
-| `npm run test` | 61 tests TypeScript (dont attaques JWT et injections SQL) |
+| `npm run test` | 84 tests TypeScript (attaques JWT, injections SQL, contrôle d'allergie) |
 | `db:verify` | 19 garanties SQL comportementales |
 | `db:verify:drift` | Cohérence entre le schéma SQL et sa description Drizzle |
 | `db:verify:api` | 19 vérifications de l'API FHIR |
 | `db:verify:access` | 20 vérifications du contrôle d'accès |
 | `db:verify:admission` | 29 vérifications du guichet |
+| `db:verify:parcours` | 28 vérifications du parcours de soin |
+| `db:verify:prescription` | 29 vérifications du contrôle d'allergie |
 
 Les scripts sont rejouables : ils nettoient les données qu'ils créent.
 
@@ -192,12 +196,17 @@ Les scripts sont rejouables : ils nettoient les données qu'ils créent.
 Pour repartir d'une base propre (les données de test seulement, pas le schéma) :
 
 ```bash
-psql -U dmpn -h localhost -d dmpn_hospital -c "DO \$\$ DECLARE t text; BEGIN FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='public' LOOP EXECUTE format('TRUNCATE TABLE %I CASCADE', t); END LOOP; END \$\$;"
+psql -U dmpn -h localhost -d dmpn_hospital -c "SELECT dmpn_reset_transient();"
 ```
 
-`TRUNCATE` et non `DELETE` : les données cliniques sont protégées par des `RULE` qui
-neutralisent `DELETE`. C'est voulu — et c'est pourquoi le rôle applicatif ne doit pas
-disposer de `TRUNCATE` en production.
+Cette fonction vide les données transitoires **en préservant les tables de référence**
+(formulaire médicamenteux, motifs de sortie, règles de réaction croisée, paramètres
+d'accès). Elle lit la liste dans le registre `reference_table` : aucune liste
+d'exceptions n'est écrite en dur, donc rien à mettre à jour en ajoutant une table.
+
+Elle utilise `TRUNCATE` et non `DELETE` : les données cliniques sont protégées par des
+`RULE` qui neutralisent `DELETE`. C'est voulu — et c'est pourquoi le rôle applicatif ne
+doit pas disposer de `TRUNCATE` en production.
 
 ---
 

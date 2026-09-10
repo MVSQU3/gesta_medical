@@ -33,6 +33,9 @@
       ],
       "@dmpn/mpi-matching": [
         "libs/mpi-matching/src/index.ts"
+      ],
+      "@dmpn/clinical-safety": [
+        "libs/clinical-safety/src/index.ts"
       ]
     }
   },

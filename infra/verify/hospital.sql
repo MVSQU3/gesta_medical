@@ -134,10 +134,6 @@ END $$;
 -- TRUNCATE est utilise volontairement : DELETE est neutralise par les RULE
 -- append-only. C est precisement pourquoi le role applicatif ne doit PAS
 -- disposer du privilege TRUNCATE en production (cf. 001_fhir_core.sql).
-DO $$ DECLARE t text; BEGIN
-  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('discharge_disposition','access_policy_setting') LOOP
-    EXECUTE format('TRUNCATE TABLE %I CASCADE', t);
-  END LOOP;
-END $$;
+SELECT dmpn_reset_transient();
 
 SELECT 'VERIFICATION HOSPITALIERE TERMINEE' AS resultat;
