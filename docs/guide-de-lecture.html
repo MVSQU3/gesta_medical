@@ -1,0 +1,910 @@
+<title>Itinéraire de lecture DMPN</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Newsreader:ital,opsz,wght@0,6..72,400;0,6..72,500;0,6..72,600;1,6..72,400&family=Public+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&family=IBM+Plex+Mono:wght@400;500&display=swap">
+
+<style>
+  :root {
+    --paper:      #F6F7F4;
+    --paper-sunk: #EDEFE9;
+    --card:       #FFFFFF;
+    --ink:        #14201B;
+    --ink-soft:   #3D4B44;
+    --muted:      #66746B;
+    --rule:       #DBE1D9;
+    --rule-firm:  #C3CCC1;
+    --accent:     #0F6B4F;
+    --accent-dim: #E2EDE7;
+    --signal:     #A8491A;
+    --signal-dim: #F6E8DE;
+
+    --serif: "Newsreader", Georgia, "Times New Roman", serif;
+    --sans:  "Public Sans", -apple-system, "Segoe UI", Roboto, sans-serif;
+    --mono:  "IBM Plex Mono", "SFMono-Regular", Consolas, monospace;
+
+    --measure: 66ch;
+    --gutter: clamp(1.25rem, 4vw, 3.5rem);
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root:not([data-theme="light"]) {
+      --paper:      #0E1512;
+      --paper-sunk: #131C18;
+      --card:       #17211C;
+      --ink:        #E6EBE4;
+      --ink-soft:   #BAC5BC;
+      --muted:      #8A978E;
+      --rule:       #26332C;
+      --rule-firm:  #38473F;
+      --accent:     #5BC79A;
+      --accent-dim: #163025;
+      --signal:     #E0925C;
+      --signal-dim: #2E2018;
+    }
+  }
+
+  :root[data-theme="dark"] {
+    --paper:      #0E1512;
+    --paper-sunk: #131C18;
+    --card:       #17211C;
+    --ink:        #E6EBE4;
+    --ink-soft:   #BAC5BC;
+    --muted:      #8A978E;
+    --rule:       #26332C;
+    --rule-firm:  #38473F;
+    --accent:     #5BC79A;
+    --accent-dim: #163025;
+    --signal:     #E0925C;
+    --signal-dim: #2E2018;
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    background: var(--paper);
+    color: var(--ink);
+    font-family: var(--sans);
+    font-weight: 400;
+    font-size: 16.5px;
+    line-height: 1.62;
+    -webkit-font-smoothing: antialiased;
+  }
+
+  .wrap {
+    max-width: 78rem;
+    margin: 0 auto;
+    padding: clamp(2.5rem, 6vw, 5rem) var(--gutter) 6rem;
+  }
+
+  /* ---------- en-tête ---------- */
+
+  .eyebrow {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    letter-spacing: 0.14em;
+    text-transform: uppercase;
+    color: var(--accent);
+    margin: 0 0 1.1rem;
+  }
+
+  h1 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(2.6rem, 6.5vw, 4.4rem);
+    line-height: 1.02;
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+    margin: 0 0 1.4rem;
+  }
+
+  .chapo {
+    font-family: var(--serif);
+    font-size: clamp(1.12rem, 2.1vw, 1.32rem);
+    line-height: 1.55;
+    color: var(--ink-soft);
+    max-width: 54ch;
+    margin: 0 0 2.6rem;
+  }
+
+  .chapo em { color: var(--ink); font-style: italic; }
+
+  /* ---------- barre de volumétrie ---------- */
+
+  .volumes {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr));
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+    margin: 0 0 4.5rem;
+  }
+
+  .vol {
+    background: var(--paper);
+    padding: 1rem 1.15rem 1.1rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+
+  .vol b {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: 1.75rem;
+    line-height: 1;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .vol span {
+    font-size: 0.78rem;
+    color: var(--muted);
+    line-height: 1.35;
+  }
+
+  /* ---------- sections ---------- */
+
+  section { margin: 0 0 4.5rem; }
+
+  h2 {
+    font-family: var(--serif);
+    font-weight: 500;
+    font-size: clamp(1.6rem, 3vw, 2.05rem);
+    line-height: 1.15;
+    letter-spacing: -0.012em;
+    text-wrap: balance;
+    margin: 0 0 0.6rem;
+    padding-top: 1.3rem;
+    border-top: 2px solid var(--ink);
+  }
+
+  h3 {
+    font-family: var(--sans);
+    font-weight: 600;
+    font-size: 0.95rem;
+    letter-spacing: 0.01em;
+    margin: 2.4rem 0 0.7rem;
+  }
+
+  p { margin: 0 0 1rem; max-width: var(--measure); }
+  p:last-child { margin-bottom: 0; }
+
+  .lede { color: var(--ink-soft); max-width: 60ch; margin-bottom: 2rem; }
+
+  code {
+    font-family: var(--mono);
+    font-size: 0.86em;
+    background: var(--paper-sunk);
+    padding: 0.08em 0.34em;
+    border-radius: 2px;
+  }
+
+  strong { font-weight: 600; }
+
+  /* ---------- étapes ---------- */
+
+  .etape {
+    display: grid;
+    grid-template-columns: 3.4rem 1fr;
+    gap: 0 1.5rem;
+    padding: 2rem 0;
+    border-bottom: 1px solid var(--rule);
+  }
+
+  .etape:first-of-type { border-top: 1px solid var(--rule); }
+
+  .num {
+    font-family: var(--mono);
+    font-size: 0.95rem;
+    color: var(--accent);
+    padding-top: 0.42rem;
+    font-variant-numeric: tabular-nums;
+  }
+
+  .etape-titre {
+    font-family: var(--serif);
+    font-size: 1.42rem;
+    font-weight: 500;
+    line-height: 1.2;
+    margin: 0 0 0.15rem;
+    text-wrap: balance;
+  }
+
+  .duree {
+    font-family: var(--mono);
+    font-size: 0.72rem;
+    color: var(--muted);
+    letter-spacing: 0.05em;
+    margin: 0 0 0.9rem;
+  }
+
+  .etape-corps > p { margin-bottom: 0.9rem; }
+
+  /* ---------- listes de fichiers ---------- */
+
+  .fichiers {
+    list-style: none;
+    margin: 1.1rem 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+    background: var(--rule);
+    border: 1px solid var(--rule);
+  }
+
+  .fichiers li {
+    background: var(--card);
+    padding: 0.85rem 1rem;
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) auto;
+    gap: 0.2rem 1rem;
+    align-items: baseline;
+  }
+
+  .chemin {
+    font-family: var(--mono);
+    font-size: 0.83rem;
+    color: var(--ink);
+    word-break: break-word;
+  }
+
+  .chemin b { color: var(--accent); font-weight: 500; }
+
+  .lignes {
+    font-family: var(--mono);
+    font-size: 0.75rem;
+    color: var(--muted);
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+  }
+
+  .note {
+    grid-column: 1 / -1;
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+    line-height: 1.5;
+    max-width: 62ch;
+  }
+
+  /* ---------- encadré « à chercher » ---------- */
+
+  .chercher {
+    margin: 1.2rem 0 0;
+    padding: 0.95rem 1.15rem;
+    background: var(--accent-dim);
+    border-left: 3px solid var(--accent);
+  }
+
+  .chercher p { margin: 0; max-width: 60ch; font-size: 0.93rem; }
+
+  .chercher .titre {
+    font-family: var(--mono);
+    font-size: 0.7rem;
+    letter-spacing: 0.12em;
+    text-transform: uppercase;
+    color: var(--accent);
+    display: block;
+    margin-bottom: 0.35rem;
+  }
+
+  /* ---------- pièges ---------- */
+
+  .pieges {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(19rem, 1fr));
+    gap: 1.4rem;
+    margin-top: 1.6rem;
+  }
+
+  .piege {
+    border-top: 2px solid var(--signal);
+    padding-top: 0.85rem;
+  }
+
+  .piege h4 {
+    font-family: var(--sans);
+    font-size: 0.93rem;
+    font-weight: 600;
+    margin: 0 0 0.4rem;
+    line-height: 1.35;
+    text-wrap: balance;
+  }
+
+  .piege p {
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+    margin: 0;
+    max-width: none;
+  }
+
+  /* ---------- tableau des modèles ---------- */
+
+  .tablewrap { overflow-x: auto; margin-top: 1.4rem; }
+
+  table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 0.9rem;
+    min-width: 34rem;
+  }
+
+  th, td {
+    text-align: left;
+    padding: 0.72rem 1rem 0.72rem 0;
+    border-bottom: 1px solid var(--rule);
+    vertical-align: top;
+  }
+
+  th {
+    font-size: 0.72rem;
+    letter-spacing: 0.1em;
+    text-transform: uppercase;
+    color: var(--muted);
+    font-weight: 600;
+    border-bottom: 1px solid var(--rule-firm);
+  }
+
+  td:first-child { font-weight: 600; white-space: nowrap; padding-right: 1.5rem; }
+  td code { font-size: 0.8em; }
+
+  /* ---------- glossaire ---------- */
+
+  .glossaire {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(16rem, 1fr));
+    gap: 1.5rem 2.5rem;
+    margin-top: 1.5rem;
+  }
+
+  .terme dt {
+    font-family: var(--mono);
+    font-size: 0.85rem;
+    color: var(--accent);
+    margin-bottom: 0.25rem;
+  }
+
+  .terme dd {
+    margin: 0;
+    font-size: 0.9rem;
+    color: var(--ink-soft);
+    line-height: 1.5;
+  }
+
+  /* ---------- pied ---------- */
+
+  footer {
+    margin-top: 5rem;
+    padding-top: 1.4rem;
+    border-top: 1px solid var(--rule);
+    font-size: 0.84rem;
+    color: var(--muted);
+    max-width: var(--measure);
+  }
+
+  footer p { max-width: none; margin-bottom: 0.5rem; }
+
+  @media (max-width: 40rem) {
+    .etape { grid-template-columns: 1fr; gap: 0; }
+    .num { padding-top: 0; margin-bottom: 0.3rem; }
+  }
+</style>
+
+<div class="wrap">
+
+  <p class="eyebrow">DMPN · Dossier médical partagé national</p>
+  <h1>Itinéraire de lecture</h1>
+  <p class="chapo">
+    Cinq étapes pour lire ce dépôt dans l'ordre où il devient compréhensible —
+    <em>qui n'est pas l'ordre alphabétique, ni celui de l'exécution.</em>
+    On commence par les fichiers qui ne dépendent de rien.
+  </p>
+
+  <div class="volumes">
+    <div class="vol"><b>5 321</b><span>lignes de TypeScript, hors tests</span></div>
+    <div class="vol"><b>981</b><span>lignes de tests unitaires</span></div>
+    <div class="vol"><b>1 405</b><span>lignes de SQL (migrations)</span></div>
+    <div class="vol"><b>1 697</b><span>lignes de vérification</span></div>
+    <div class="vol"><b>30</b><span>tables : 19 hôpital, 11 national</span></div>
+  </div>
+
+  <!-- ============ AVANT DE COMMENCER ============ -->
+  <section>
+    <h2>Avant d'ouvrir un seul fichier</h2>
+    <p class="lede">
+      Trois choses expliquent la quasi-totalité des surprises que vous rencontrerez
+      en lisant. Les avoir en tête coûte dix minutes et en fait gagner beaucoup.
+    </p>
+
+    <h3>1. Les données ne sont pas au même endroit</h3>
+    <p>
+      L'architecture est <strong>fédérée</strong> : les données cliniques restent dans
+      l'établissement qui les produit. L'index national ne connaît que <em>qui</em> a
+      des données et <em>où</em> — jamais leur contenu. C'est pourquoi il y a deux bases
+      séparées, <code>dmpn_hospital</code> et <code>dmpn_national</code>, et aucune
+      jointure possible entre les deux.
+    </p>
+
+    <h3>2. Il y a trois modèles de données, pas un</h3>
+    <div class="tablewrap">
+      <table>
+        <thead>
+          <tr><th>Domaine</th><th>Forme</th><th>Pourquoi</th></tr>
+        </thead>
+        <tbody>
+          <tr>
+            <td>Clinique</td>
+            <td>FHIR R4 en <code>JSONB</code>, une seule table</td>
+            <td>Le standard change plus vite qu'un schéma relationnel. 150 tables auraient figé la norme dans la base.</td>
+          </tr>
+          <tr>
+            <td>Identité</td>
+            <td>Relationnel strict</td>
+            <td>Un patient n'est pas un document. Les contraintes doivent mordre.</td>
+          </tr>
+          <tr>
+            <td>Organisation</td>
+            <td>Relationnel strict</td>
+            <td>Services, lits, habilitations : des faits, pas des ressources cliniques.</td>
+          </tr>
+        </tbody>
+      </table>
+    </div>
+
+    <h3>3. Les commentaires disent <em>pourquoi</em>, jamais <em>quoi</em></h3>
+    <p>
+      C'est une convention du projet. Chaque fichier s'ouvre sur un bloc qui énonce sa
+      raison d'être et, souvent, l'alternative qui a été écartée.
+      <strong>Lisez ce bloc en premier, toujours.</strong> Si après l'avoir lu vous ne
+      voyez pas où va le fichier, c'est le bloc qui est mauvais — signalez-le,
+      ne vous acharnez pas sur le code.
+    </p>
+  </section>
+
+  <!-- ============ ÉTAPE 1 ============ -->
+  <section>
+    <h2>L'itinéraire</h2>
+    <p class="lede">
+      L'ordre compte : chaque étape ne suppose connu que ce qui précède.
+      Les durées sont des ordres de grandeur pour une première lecture, sans chercher
+      à tout retenir.
+    </p>
+
+    <div class="etape">
+      <div class="num">01</div>
+      <div class="etape-corps">
+        <p class="etape-titre">Les fonctions pures — là où sont les décisions</p>
+        <p class="duree">≈ 2 h · aucune dépendance à installer dans votre tête</p>
+        <p>
+          Ces cinq fichiers ne connaissent ni NestJS, ni la base, ni HTTP. Ils prennent
+          des données, rendent une décision. <strong>C'est ici que vit l'essentiel de ce
+          que fait le logiciel</strong> — le reste est de la plomberie qui les alimente.
+        </p>
+
+        <ul class="fichiers">
+          <li>
+            <span class="chemin">libs/security/src/<b>access-policy.ts</b></span>
+            <span class="lignes">207 l.</span>
+            <span class="note">
+              Qui a le droit de lire quoi. Une seule fonction, <code>evaluate()</code>,
+              en cinq étapes numérotées dans le code : habilitation, opposition du
+              patient, relation de soin, cloisonnement, bris de glace. Lisez-les dans
+              l'ordre — l'ordre <em>est</em> la politique.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">libs/clinical-safety/src/<b>allergy-check.ts</b></span>
+            <span class="lignes">246 l.</span>
+            <span class="note">
+              Le contrôle d'allergie à la prescription. La fonction est pure exprès :
+              on doit pouvoir rejouer a posteriori, sur un dossier contesté, exactement
+              ce que le système avait affiché au prescripteur.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">libs/mpi-matching/src/<b>matching.ts</b></span>
+            <span class="lignes">267 l.</span>
+            <span class="note">
+              Reconnaître qu'un patient est déjà connu, sans état civil fiable.
+              Distance de Jaro-Winkler, pondérations, dates de naissance partielles.
+              Le plus mathématique du dépôt, et le plus autonome.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">libs/security/src/<b>token.ts</b></span>
+            <span class="lignes">179 l.</span>
+            <span class="note">
+              Vérification des jetons. À lire avec son test : celui-ci contient des
+              <em>attaques</em>, pas des cas nominaux.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">apps/hospital-node/src/modules/audit/<b>chain.ts</b></span>
+            <span class="lignes">65 l.</span>
+            <span class="note">
+              Le plus court, et le plus subtil. Chaînage par hachage : chaque événement
+              scelle le précédent. Regardez pourquoi la sérialisation est préfixée par
+              longueur — la réponse est une vraie faille qui a été écrite puis corrigée.
+            </span>
+          </li>
+        </ul>
+
+        <div class="chercher">
+          <span class="titre">La méthode qui marche ici</span>
+          <p>
+            <strong>Ouvrez le <code>.test.ts</code> avant le <code>.ts</code>.</strong>
+            Les tests sont en français et nommés en phrases : ils énoncent ce que la
+            fonction promet, cas par cas, avant que vous ayez à lire comment elle
+            le tient.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ÉTAPE 2 -->
+    <div class="etape">
+      <div class="num">02</div>
+      <div class="etape-corps">
+        <p class="etape-titre">Le stockage : du FHIR dans PostgreSQL</p>
+        <p class="duree">≈ 2 h · commencez par le SQL, pas par le TypeScript</p>
+        <p>
+          Une seule table porte toutes les ressources cliniques. Les critères de
+          recherche sont des <strong>colonnes générées</strong> calculées par PostgreSQL
+          à partir du JSON — d'où l'intérêt de lire le SQL en premier : le TypeScript
+          n'a de sens qu'une fois qu'on sait ce que la base sait déjà faire.
+        </p>
+
+        <ul class="fichiers">
+          <li>
+            <span class="chemin">infra/migrations/hospital/<b>001_fhir_core.sql</b></span>
+            <span class="lignes">SQL</span>
+            <span class="note">
+              La table <code>fhir_resource</code>, ses colonnes générées, ses index,
+              et les <code>RULE</code> qui neutralisent <code>DELETE</code>.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">apps/hospital-node/src/db/<b>schema.ts</b></span>
+            <span class="lignes">323 l.</span>
+            <span class="note">
+              Attention : ce fichier <strong>décrit</strong> la base, il ne la crée pas.
+              Le SQL fait foi. Voir les pièges plus bas.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">apps/hospital-node/src/modules/fhir/<b>search-plan.ts</b></span>
+            <span class="lignes">107 l.</span>
+            <span class="note">
+              Traduit une recherche FHIR en requête. Pur, testé isolément.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">apps/hospital-node/src/modules/fhir/<b>fhir.repository.ts</b></span>
+            <span class="lignes">350 l.</span>
+            <span class="note">
+              Lecture, écriture, versionnement, historique. Le plus long fichier
+              d'accès aux données — gardez-le pour la fin de l'étape.
+            </span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ÉTAPE 3 -->
+    <div class="etape">
+      <div class="num">03</div>
+      <div class="etape-corps">
+        <p class="etape-titre">Un module de bout en bout</p>
+        <p class="duree">≈ 1 h 30 · le patron se répète ensuite partout</p>
+        <p>
+          Tous les modules NestJS de ce dépôt ont la même forme, en trois fichiers.
+          Lisez-en <strong>un seul</strong>, entièrement — les autres se déduisent.
+          Prenez <code>prescription</code> : c'est le plus récent, donc le mieux commenté,
+          et son sujet est concret.
+        </p>
+
+        <ul class="fichiers">
+          <li>
+            <span class="chemin">…/prescription/<b>prescription.module.ts</b></span>
+            <span class="lignes">20 l.</span>
+            <span class="note">Le câblage : qui a besoin de quoi. Très court, lisez-le d'abord.</span>
+          </li>
+          <li>
+            <span class="chemin">…/prescription/<b>prescription.controller.ts</b></span>
+            <span class="lignes">190 l.</span>
+            <span class="note">
+              Les routes HTTP et rien d'autre : valider l'entrée, demander la décision
+              d'accès, mettre en forme la réponse. Aucune règle métier ici.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">…/prescription/<b>prescription.service.ts</b></span>
+            <span class="lignes">294 l.</span>
+            <span class="note">
+              Le métier. Remarquez qu'il ne <em>décide</em> rien lui-même sur les
+              allergies : il rassemble les données, appelle la fonction pure de
+              l'étape 1, et applique le verdict.
+            </span>
+          </li>
+        </ul>
+
+        <div class="chercher">
+          <span class="titre">La question à se poser</span>
+          <p>
+            Où s'arrête le contrôleur, où commence le service ? La règle du dépôt :
+            le contrôleur parle HTTP, le service parle médecine. Si vous trouvez une
+            règle clinique dans un contrôleur, c'est un défaut.
+          </p>
+        </div>
+      </div>
+    </div>
+
+    <!-- ÉTAPE 4 -->
+    <div class="etape">
+      <div class="num">04</div>
+      <div class="etape-corps">
+        <p class="etape-titre">Le contrôle d'accès en situation réelle</p>
+        <p class="duree">≈ 2 h · la partie la plus dense du dépôt</p>
+        <p>
+          Vous connaissez déjà la politique (étape 1). Ces fichiers montrent comment on
+          l'alimente : d'où viennent la relation de soin, le consentement, le niveau de
+          confidentialité — et ce qu'on fait quand l'index national est injoignable.
+        </p>
+
+        <ul class="fichiers">
+          <li>
+            <span class="chemin">…/access/<b>access.guard.ts</b></span>
+            <span class="lignes">311 l.</span>
+            <span class="note">
+              Le garde des routes <code>/fhir</code>. Sa tâche la plus délicate :
+              déterminer <em>de quel patient</em> parle une requête. Une requête qui ne
+              vise aucun patient est refusée.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">…/access/<b>desk.guard.ts</b></span>
+            <span class="lignes">105 l.</span>
+            <span class="note">
+              L'exception du guichet : on ne peut pas borner à un patient une recherche
+              dont le but est justement de le trouver. Lisez pourquoi cette exception
+              est tenable — elle ne l'est que parce que ces routes ne renvoient aucune
+              donnée clinique.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">…/access/<b>care-context.service.ts</b></span>
+            <span class="lignes">234 l.</span>
+            <span class="note">
+              Ce praticien soigne-t-il ce patient ? Contient la fenêtre d'accès
+              post-sortie et la gestion du consentement en mode dégradé.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">…/access/<b>clinical-access.service.ts</b></span>
+            <span class="lignes">116 l.</span>
+            <span class="note">
+              La décision demandée explicitement par les modules qui ne sont pas
+              sous <code>/fhir</code>. Court, et il explique pourquoi il existe.
+            </span>
+          </li>
+          <li>
+            <span class="chemin">…/audit/<b>audit.service.ts</b></span>
+            <span class="lignes">124 l.</span>
+            <span class="note">
+              Écrit le journal inaltérable. À lire juste après <code>chain.ts</code>.
+            </span>
+          </li>
+        </ul>
+      </div>
+    </div>
+
+    <!-- ÉTAPE 5 -->
+    <div class="etape">
+      <div class="num">05</div>
+      <div class="etape-corps">
+        <p class="etape-titre">Les vérifications, lues comme de la documentation</p>
+        <p class="duree">≈ 1 h · le meilleur rapport compréhension / effort du dépôt</p>
+        <p>
+          Ces scripts ne testent pas que les tables existent : ils vérifient que les
+          contraintes <strong>mordent</strong>. Chacun raconte un scénario complet, en
+          français, avec les refus attendus. Pour comprendre ce qu'un module fait
+          vraiment, son script de vérification est souvent plus clair que son code.
+        </p>
+
+        <ul class="fichiers">
+          <li>
+            <span class="chemin">infra/verify/<b>prescription.mjs</b></span>
+            <span class="lignes">30 vérifs</span>
+            <span class="note">Le contrôle d'allergie, du statut inconnu jusqu'au passage outre tracé.</span>
+          </li>
+          <li>
+            <span class="chemin">infra/verify/<b>access-control.mjs</b></span>
+            <span class="lignes">20 vérifs</span>
+            <span class="note">Ce que le serveur refuse, et pour quelle raison exacte.</span>
+          </li>
+          <li>
+            <span class="chemin">infra/verify/<b>hospital.sql</b></span>
+            <span class="lignes">SQL</span>
+            <span class="note">
+              Tentatives de suppression de données cliniques, de réécriture de l'audit,
+              de double attribution d'un lit. Toutes doivent échouer.
+            </span>
+          </li>
+        </ul>
+
+        <div class="chercher">
+          <span class="titre">Et pour voir tout ça bouger</span>
+          <p>
+            La collection Postman (<code>infra/dev/DMPN.postman_collection.json</code>)
+            parcourt le même chemin en 39 requêtes commentées. Le dossier 3 en particulier
+            fait la démonstration du contrôle d'allergie, alerte par alerte.
+          </p>
+        </div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ PIÈGES ============ -->
+  <section>
+    <h2>Six choses qui vont vous arrêter</h2>
+    <p class="lede">
+      Ce ne sont pas des défauts, mais des choix dont la raison n'est pas visible depuis
+      le fichier qu'on est en train de lire. Sans l'explication, chacun ressemble à une
+      incohérence.
+    </p>
+
+    <div class="pieges">
+      <div class="piege">
+        <h4><code>schema.ts</code> ne crée pas la base</h4>
+        <p>
+          Le schéma est écrit à la main en SQL parce qu'il contient des objets que
+          Drizzle ne sait pas exprimer et supprimerait en silence : règles append-only,
+          contrainte anti-double-booking, vue récursive. Le SQL fait foi ;
+          <code>schema.ts</code> le décrit pour donner le typage. Un script détecte
+          la divergence.
+        </p>
+      </div>
+
+      <div class="piege">
+        <h4>Des fichiers coupés en deux sans raison apparente</h4>
+        <p>
+          <code>chain.ts</code> est séparé de <code>audit.service.ts</code>,
+          <code>search-plan.ts</code> de <code>fhir.repository.ts</code>. Motif purement
+          technique : Node exécute TypeScript nativement mais refuse les décorateurs.
+          Un fichier dont on veut tester la logique seule doit donc être sans framework.
+        </p>
+      </div>
+
+      <div class="piege">
+        <h4>Rien n'est jamais supprimé</h4>
+        <p>
+          Les données cliniques sont <em>append-only</em> : on n'efface pas, on amende.
+          Une correction crée une nouvelle version. C'est ce qui rend la synchronisation
+          hors ligne possible sans conflit d'écriture — et c'est pourquoi vous ne
+          trouverez aucun <code>DELETE</code>.
+        </p>
+      </div>
+
+      <div class="piege">
+        <h4>Les numéros de migration sont une chronologie</h4>
+        <p>
+          Ils ne se lisent pas comme un plan mais comme une histoire : la
+          <code>008</code> corrige une décision de la <code>001</code>. Pour connaître
+          l'état actuel d'une table, lisez toutes ses migrations, ou interrogez la base.
+        </p>
+      </div>
+
+      <div class="piege">
+        <h4>Un refus qui n'est pas une erreur</h4>
+        <p>
+          Un <code>409</code> à la prescription ou à l'admission n'est pas une panne :
+          c'est une question posée à l'utilisateur, et rien n'est écrit tant qu'il n'a
+          pas tranché. Un <code>403</code> sur une lecture clinique est souvent le
+          comportement correct.
+        </p>
+      </div>
+
+      <div class="piege">
+        <h4>Le français partout, y compris dans le code</h4>
+        <p>
+          Commentaires, noms de tests, messages d'erreur destinés aux soignants : tout
+          est en français. Les identifiants techniques et les termes FHIR restent en
+          anglais, parce que ce sont des noms propres de la norme.
+        </p>
+      </div>
+    </div>
+  </section>
+
+  <!-- ============ GLOSSAIRE ============ -->
+  <section>
+    <h2>Le vocabulaire minimum</h2>
+    <p class="lede">
+      Dix termes reviennent partout. Les connaître supprime la plus grande part de
+      l'effort de lecture.
+    </p>
+
+    <dl class="glossaire">
+      <div class="terme">
+        <dt>FHIR R4</dt>
+        <dd>Le standard international d'échange de données de santé. Ici ce n'est pas une couche de traduction : le modèle du domaine <em>est</em> FHIR.</dd>
+      </div>
+      <div class="terme">
+        <dt>NPI</dt>
+        <dd>Numéro Patient d'Identification. Opaque, immuable, à vie. Aucune signification n'y est encodée — un numéro parlant devient faux dès que la réalité change.</dd>
+      </div>
+      <div class="terme">
+        <dt>ABAC</dt>
+        <dd>Contrôle d'accès par attributs, par opposition aux rôles seuls. La question n'est pas « êtes-vous médecin ? » mais « soignez-vous ce patient ? ».</dd>
+      </div>
+      <div class="terme">
+        <dt>Bris de glace</dt>
+        <dd>Accès forcé en urgence vitale, avec justification obligatoire et trace indélébile. Sans lui, les équipes se partagent les mots de passe.</dd>
+      </div>
+      <div class="terme">
+        <dt>Append-only</dt>
+        <dd>Une donnée n'est ni modifiée ni supprimée, seulement amendée par une version nouvelle.</dd>
+      </div>
+      <div class="terme">
+        <dt>ATC</dt>
+        <dd>Classification hiérarchique des médicaments. <code>J01CA04</code> est une amoxicilline ; <code>J01C</code> désigne toute la classe des pénicillines. C'est ce qui permet de détecter une allergie de classe.</dd>
+      </div>
+      <div class="terme">
+        <dt>MPI</dt>
+        <dd>Master Patient Index : le registre national qui décide si deux dossiers désignent la même personne.</dd>
+      </div>
+      <div class="terme">
+        <dt>Outbox</dt>
+        <dd>Table où l'on dépose ce qui devra être envoyé au national, dans la même transaction que l'écriture clinique. Garantit qu'on ne perd pas un envoi si le réseau tombe.</dd>
+      </div>
+      <div class="terme">
+        <dt>Colonne générée</dt>
+        <dd>Colonne que PostgreSQL calcule lui-même à partir du JSON, et qu'il indexe. C'est ce qui rend le stockage JSONB aussi rapide qu'un schéma relationnel en lecture.</dd>
+      </div>
+      <div class="terme">
+        <dt>Fatigue d'alerte</dt>
+        <dd>Le mode de défaillance connu des logiciels de prescription : trop d'alertes, donc plus aucune lue. C'est pourquoi seules les allergies de criticité haute bloquent.</dd>
+      </div>
+    </dl>
+  </section>
+
+  <!-- ============ SI VOUS NE LISEZ QUE ... ============ -->
+  <section>
+    <h2>Si vous n'avez qu'une heure</h2>
+    <p class="lede">
+      Trois fichiers, dans cet ordre. Ils contiennent, à eux seuls, la thèse du projet.
+    </p>
+
+    <ul class="fichiers">
+      <li>
+        <span class="chemin">libs/security/src/<b>access-policy.ts</b></span>
+        <span class="lignes">207 l.</span>
+        <span class="note">Ce que le système protège, et comment il le formule.</span>
+      </li>
+      <li>
+        <span class="chemin">libs/clinical-safety/src/<b>allergy-check.test.ts</b></span>
+        <span class="lignes">256 l.</span>
+        <span class="note">
+          Le test, pas la fonction. Il se lit comme une liste de situations cliniques
+          et de ce que le système doit en faire.
+        </span>
+      </li>
+      <li>
+        <span class="chemin">infra/migrations/hospital/<b>001_fhir_core.sql</b></span>
+        <span class="lignes">SQL</span>
+        <span class="note">La décision structurante dont tout le reste découle.</span>
+      </li>
+    </ul>
+  </section>
+
+  <footer>
+    <p>
+      Ce guide accompagne le dépôt <code>gesta_medical</code> — branche
+      <code>feat/controle-allergie</code>. Les décisions verrouillées, les pièges
+      détaillés et l'état d'avancement réel sont dans <code>CLAUDE.md</code> ;
+      le lancement du serveur dans <code>DEMARRAGE.md</code>.
+    </p>
+    <p>
+      Volumétrie relevée sur le dépôt, pas estimée. Les durées sont indicatives.
+    </p>
+  </footer>
+
+</div>

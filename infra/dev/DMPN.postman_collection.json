@@ -1,7 +1,7 @@
 {
   "info": {
     "name": "DMPN — Nœud hospitalier",
-    "description": "Collection de test du nœud hospitalier DMPN.\n\nÀ lancer dans l'ordre : chaque requête enregistre ce dont la suivante a besoin (identifiant patient, venue, observation) dans les variables de la collection.\n\nAVANT DE COMMENCER :\n1. npm run dev:keys\n2. source .dev-env.sh && npm run hospital\n3. npm run dev:token --  --role physician        → coller dans la variable « token »\n4. npm run dev:token --  --role admin-clerk      → coller dans « tokenGuichet »\n\nLes jetons ne valent que contre la clé locale : ils sont inutilisables ailleurs.",
+    "description": "Collection de test du nœud hospitalier DMPN. À lancer dans l'ordre : chaque requête enregistre ce dont la suivante a besoin (identifiant patient, venue, observation) dans les variables de la collection. AVANT DE COMMENCER : 1. npm run dev:keys 2. source .dev-env.sh && npm run hospital 3. npm run dev:token --  --role physician        → coller dans la variable « token » 4. npm run dev:token --  --role admin-clerk      → coller dans « tokenGuichet » Les jetons ne valent que contre la clé locale : ils sont inutilisables ailleurs.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -47,6 +47,10 @@
     {
       "key": "encounterParcoursId",
       "value": ""
+    },
+    {
+      "key": "prescriptionId",
+      "value": ""
     }
   ],
   "item": [
@@ -74,13 +78,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/fhir/metadata",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "metadata"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "metadata"]
             },
             "description": "Seule route publique. Elle ne révèle aucune donnée patient.\n\nCette déclaration est générée depuis le MÊME registre que celui qui applique les filtres de recherche : elle ne peut pas mentir sur ce que le serveur sait faire."
           }
@@ -103,13 +102,8 @@
             "header": [],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation?patient=peu-importe",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"],
               "query": [
                 {
                   "key": "patient",
@@ -161,12 +155,8 @@
             },
             "url": {
               "raw": "{{baseUrl}}/admission",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "admission"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["admission"]
             },
             "description": "Le nom de famille est le SEUL trait obligatoire. Ni papiers, ni date de naissance, ni réseau ne sont requis : un dispensaire isolé doit pouvoir enregistrer et soigner.\n\nLe numéro de dossier vient d'une séquence locale. Le NPI national sera rattaché plus tard."
           }
@@ -201,13 +191,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/admission/search?q=Konan",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "admission",
-                "search"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["admission", "search"],
               "query": [
                 {
                   "key": "q",
@@ -253,12 +238,8 @@
             },
             "url": {
               "raw": "{{baseUrl}}/admission",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "admission"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["admission"]
             },
             "description": "Le 409 n'est PAS une erreur : c'est une question posée à l'agent.\n\nRien n'est créé tant qu'il n'a pas tranché. Créer d'abord et fusionner ensuite serait plus simple à coder et bien pire en pratique — une fusion est une opération d'identitovigilance, pas un rattrapage.\n\nRejouer avec « confirmNew »: true pour créer quand même ; ce qui a été proposé sera journalisé."
           }
@@ -287,13 +268,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/admission/pending-npi",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "admission",
-                "pending-npi"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["admission", "pending-npi"]
             },
             "description": "Dossiers créés hors ligne, pas encore rattachés au NPI national.\n\nUne file qui grossit indéfiniment signale une coupure réseau durable que personne ne verrait autrement."
           }
@@ -330,14 +306,8 @@
             },
             "url": {
               "raw": "{{baseUrl}}/admission/{{localPatientId}}/npi",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "admission",
-                "{{localPatientId}}",
-                "npi"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["admission", "{{localPatientId}}", "npi"]
             },
             "description": "Le NPI est écrit dans le dossier local ET dans les identifiants de la ressource FHIR Patient — c'est là que le contrôle d'accès le cherche pour évaluer le consentement.\n\nOublier la seconde écriture laisserait le patient éternellement « consentement inconnu »."
           }
@@ -372,13 +342,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"],
               "query": [
                 {
                   "key": "patient",
@@ -421,13 +386,8 @@
             },
             "url": {
               "raw": "{{baseUrl}}/fhir/Encounter",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Encounter"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Encounter"]
             },
             "description": "EXCEPTION RAISONNÉE au bornage : exiger une venue préexistante pour en créer une rendrait le système inutilisable.\n\nElle est bornée : le praticien doit se désigner LUI-MÊME comme participant. Il déclare donc explicitement « je prends ce patient en charge » — acte tracé et opposable. Cela ne surmonte ni une opposition du patient, ni le cloisonnement des données sensibles."
           }
@@ -455,13 +415,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"],
               "query": [
                 {
                   "key": "patient",
@@ -506,13 +461,8 @@
             },
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"]
             },
             "description": "Code LOINC obligatoire : ne jamais inventer de nomenclature maison. Un code local rend impossible toute comparaison et tout indicateur de santé publique."
           }
@@ -549,14 +499,8 @@
             },
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation/{{observationId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation",
-                "{{observationId}}"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation", "{{observationId}}"]
             }
           }
         },
@@ -586,15 +530,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation/{{observationId}}/_history",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation",
-                "{{observationId}}",
-                "_history"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation", "{{observationId}}", "_history"]
             },
             "description": "Une donnée clinique n'est JAMAIS écrasée ni supprimée. La base refuse physiquement le DELETE (RULE), et chaque modification archive la version précédente avec son auteur.\n\nC'est aussi ce qui rend la synchronisation hors ligne sans conflit d'écriture."
           }
@@ -623,13 +560,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}&code=8310-5&_sort=-date",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"],
               "query": [
                 {
                   "key": "patient",
@@ -685,13 +617,8 @@
             },
             "url": {
               "raw": "{{baseUrl}}/parcours/venues",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "parcours",
-                "venues"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["parcours", "venues"]
             },
             "description": "Plus lisible que POST /fhir/Encounter : l'intention métier produit la ressource FHIR correcte, et le praticien y est automatiquement désigné participant.\n\nExige un service CHIR-A avec un « Lit 1 » en base."
           }
@@ -727,13 +654,8 @@
             },
             "url": {
               "raw": "{{baseUrl}}/parcours/venues",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "parcours",
-                "venues"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["parcours", "venues"]
             },
             "description": "La contrainte EXCLUDE de bed_assignment rend le double-booking impossible au niveau de la base, pas seulement du code."
           }
@@ -762,14 +684,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/parcours/venues/actives",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "parcours",
-                "venues",
-                "actives"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["parcours", "venues", "actives"]
             },
             "description": "Identité et logistique uniquement. Un tableau affiché dans un couloir ne doit pas exposer les pathologies."
           }
@@ -798,15 +714,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/parcours/patients/{{patientId}}/frise",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "parcours",
-                "patients",
-                "{{patientId}}",
-                "frise"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["parcours", "patients", "{{patientId}}", "frise"]
             },
             "description": "La réponse indique le MOTIF de l accès (prise en charge en cours, désignation, suites de sortie). Le même motif figure dans le journal d audit."
           }
@@ -844,9 +753,7 @@
             },
             "url": {
               "raw": "{{baseUrl}}/parcours/venues/{{encounterParcoursId}}/sortie",
-              "host": [
-                "{{baseUrl}}"
-              ],
+              "host": ["{{baseUrl}}"],
               "path": [
                 "parcours",
                 "venues",
@@ -888,9 +795,7 @@
             },
             "url": {
               "raw": "{{baseUrl}}/parcours/venues/{{encounterParcoursId}}/sortie",
-              "host": [
-                "{{baseUrl}}"
-              ],
+              "host": ["{{baseUrl}}"],
               "path": [
                 "parcours",
                 "venues",
@@ -925,15 +830,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/parcours/patients/{{patientId}}/frise",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "parcours",
-                "patients",
-                "{{patientId}}",
-                "frise"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["parcours", "patients", "{{patientId}}", "frise"]
             },
             "description": "Couper l accès à la seconde où la venue est close rendrait impossible de rédiger le courrier de sortie ou de recevoir un résultat tardif — et pousserait les équipes à ne jamais clore les venues."
           }
@@ -941,7 +839,442 @@
       ]
     },
     {
-      "name": "3 — Ce que le serveur REFUSE (et pourquoi)",
+      "name": "3 — Prescription et contrôle d'allergie",
+      "description": "Le module le plus sensible du système. Les requêtes se lisent dans l'ordre : chacune montre une décision de conception, pas seulement un appel.\n\n**Prérequis** : le dossier 1 a créé un patient (`{{patientId}}`). Ce dossier ouvre lui-même sa consultation, il ne dépend donc pas du dossier 2.\n\nLe fil : un patient sans allergie connue, une allergie enregistrée, une alerte qui bloque, une alternative qui n'alerte pas, un croisement qui alerte sans bloquer, et un passage outre justifié.",
+      "item": [
+        {
+          "name": "1. Ouvrir une consultation (crée la relation de soin)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 : la consultation est ouverte', () => pm.response.to.have.status(201));",
+                  "pm.collectionVariables.set('encounterParcoursId', pm.response.json().encounterId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patientResourceId\": \"{{patientId}}\",\n  \"classe\": \"AMB\",\n  \"motif\": \"Angine\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/parcours/venues",
+              "host": ["{{baseUrl}}"],
+              "path": ["parcours", "venues"]
+            },
+            "description": "Sans prise en charge ouverte, tout le reste répond 403 : la question posée par l'ABAC n'est pas « êtes-vous médecin ? » mais « soignez-vous CE patient ? ».\n\nClasse AMB (ambulatoire) : pas de lit, donc aucun conflit avec le dossier 2."
+          }
+        },
+        {
+          "name": "2. Vérifier AVANT toute allergie connue → INCONNU",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('le statut est INCONNU, pas « aucune allergie »', () => pm.expect(pm.response.json().statutAllergique).to.match(/INCONNU/));",
+                  "pm.test('et rien ne bloque : on ne bloque pas sur une ignorance', () => pm.expect(pm.response.json().bloquant).to.eql(false));",
+                  "console.log('Statut :', pm.response.json().statutAllergique);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/prescriptions/verifier?patient={{patientId}}&medicament=AMOX500",
+              "host": ["{{baseUrl}}"],
+              "path": ["prescriptions", "verifier"],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                },
+                {
+                  "key": "medicament",
+                  "value": "AMOX500"
+                }
+              ]
+            },
+            "description": "La décision de conception la plus importante du module.\n\n« Aucune allergie enregistrée » ne veut PAS dire « patient sans allergie ». Un patient admis inconscient a zéro enregistrement. Le système répond donc INCONNU en toutes lettres, jamais un booléen enfoui que l'interface afficherait en vert."
+          }
+        },
+        {
+          "name": "3. Enregistrer l'allergie aux pénicillines (FHIR conforme)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 : l allergie est enregistrée', () => pm.response.to.have.status(201));",
+                  "pm.test('le champ FHIR « patient » est accepté par le garde ABAC', () => pm.expect(pm.response.code).to.not.eql(403));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"resourceType\": \"AllergyIntolerance\",\n  \"patient\": {\n    \"reference\": \"Patient/{{patientId}}\"\n  },\n  \"criticality\": \"high\",\n  \"verificationStatus\": {\n    \"coding\": [\n      {\n        \"code\": \"confirmed\"\n      }\n    ]\n  },\n  \"code\": {\n    \"text\": \"Pénicillines\",\n    \"coding\": [\n      {\n        \"system\": \"http://www.whocc.no/atc\",\n        \"code\": \"J01C\",\n        \"display\": \"Pénicillines\"\n      }\n    ]\n  }\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/fhir/AllergyIntolerance",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "AllergyIntolerance"]
+            },
+            "description": "Le champ est `patient`, pas `subject` : c'est ainsi que FHIR R4 nomme l'élément sur AllergyIntolerance.\n\nCette nuance a coûté un vrai défaut. `patient_ref` ne lisait que `subject` : une allergie conforme n'était rattachée à personne, le contrôle répondait INCONNU, et l'amoxicilline passait chez un allergique. Corrigé par la migration 008.\n\nLe code ATC est indispensable : une allergie sans code ne peut être rapprochée d'aucun médicament, et le système l'ignore plutôt que de la traiter comme un préfixe vide — ce qui ferait correspondre tout le formulaire."
+          }
+        },
+        {
+          "name": "4. Vérifier AMOX500 → alerte BLOQUANTE",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('bloquant', () => pm.expect(pm.response.json().bloquant).to.eql(true));",
+                  "pm.test('l alerte est motivée', () => pm.expect(pm.response.json().alertes.length).to.be.above(0));",
+                  "console.log('Alertes :', JSON.stringify(pm.response.json().alertes, null, 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/prescriptions/verifier?patient={{patientId}}&medicament=AMOX500",
+              "host": ["{{baseUrl}}"],
+              "path": ["prescriptions", "verifier"],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                },
+                {
+                  "key": "medicament",
+                  "value": "AMOX500"
+                }
+              ]
+            },
+            "description": "Amoxicilline = `J01CA04`, l'allergie porte sur `J01C`. Comparer les codes à l'identique n'aurait rien vu : c'est la hiérarchie ATC qui fait le rapprochement.\n\nCette route existe pour que l'interface alerte PENDANT la saisie. Une alerte qui n'arrive qu'à la validation finale arrive trop tard : la décision est déjà prise dans la tête du médecin, et l'alerte ne fait plus que l'agacer."
+          }
+        },
+        {
+          "name": "5. Vérifier AZITHRO → AUCUNE alerte (l'alternative sûre)",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('aucune alerte sur l alternative sûre', () => pm.expect(pm.response.json().alertes.length).to.eql(0));",
+                  "pm.test('et rien ne bloque', () => pm.expect(pm.response.json().bloquant).to.eql(false));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/prescriptions/verifier?patient={{patientId}}&medicament=AZITHRO",
+              "host": ["{{baseUrl}}"],
+              "path": ["prescriptions", "verifier"],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                },
+                {
+                  "key": "medicament",
+                  "value": "AZITHRO"
+                }
+              ]
+            },
+            "description": "Ce contrôle compte autant que le précédent.\n\nL'azithromycine (macrolide, `J01FA10`) est l'alternative usuelle en cas d'allergie aux bêta-lactamines. Un système qui alerterait aussi sur les alternatives sûres serait un système qu'on cesse de lire — c'est le mode de défaillance documenté des logiciels de prescription : la fatigue d'alerte."
+          }
+        },
+        {
+          "name": "6. Vérifier CEFTRI1G → croisement signalé, mais NON bloquant",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('le croisement est signalé', () => pm.expect(pm.response.json().alertes.length).to.be.above(0));",
+                  "pm.test('mais il ne bloque pas : règle non validée par un pharmacien', () => pm.expect(pm.response.json().bloquant).to.eql(false));",
+                  "console.log('Croisement :', JSON.stringify(pm.response.json().alertes, null, 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/prescriptions/verifier?patient={{patientId}}&medicament=CEFTRI1G",
+              "host": ["{{baseUrl}}"],
+              "path": ["prescriptions", "verifier"],
+              "query": [
+                {
+                  "key": "patient",
+                  "value": "{{patientId}}"
+                },
+                {
+                  "key": "medicament",
+                  "value": "CEFTRI1G"
+                }
+              ]
+            },
+            "description": "La ceftriaxone est une céphalosporine (`J01DD04`). Le croisement avec les pénicillines est réel : les deux partagent le noyau bêta-lactame. Les codes ATC divergent dès le 4e caractère, donc le préfixe seul ne le voit pas — d'où la table `allergy_cross_reactivity`.\n\nMais cette table N'A ÉTÉ VALIDÉE PAR AUCUN PHARMACIEN. Le code lit `validated_by` : une règle non validée alerte, elle ne bloque jamais. Bloquer une prescription sur une base de connaissance que personne n'a relue ferait porter au médecin une décision dont le système ne répond pas.\n\nC'est un choix assumé, pas une limite technique."
+          }
+        },
+        {
+          "name": "7. Prescrire AMOX500 sans justification → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 : la prescription est suspendue, pas refusée', () => pm.response.to.have.status(409));",
+                  "pm.test('le système dit comment passer outre', () => pm.expect(pm.response.json().pourPrescrireQuandMeme).to.be.a('string'));",
+                  "console.log(pm.response.json().pourPrescrireQuandMeme);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient\": \"{{patientId}}\",\n  \"medicament\": \"AMOX500\",\n  \"posologie\": \"1 g x 3/j pendant 7 jours\",\n  \"venue\": \"{{encounterParcoursId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/prescriptions",
+              "host": ["{{baseUrl}}"],
+              "path": ["prescriptions"]
+            },
+            "description": "409 n'est pas une erreur : c'est une question posée au prescripteur.\n\nRien n'est écrit. Créer l'ordonnance puis l'annuler laisserait une prescription dangereuse exister, ne serait-ce qu'un instant — et l'historique en garderait trace comme d'un acte réel."
+          }
+        },
+        {
+          "name": "8. Prescrire avec une justification trop courte → 409",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('409 : une justification vide vide le dispositif de son sens', () => pm.response.to.have.status(409));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient\": \"{{patientId}}\",\n  \"medicament\": \"AMOX500\",\n  \"posologie\": \"1 g x 3/j pendant 7 jours\",\n  \"venue\": \"{{encounterParcoursId}}\",\n  \"justification\": \"ok\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/prescriptions",
+              "host": ["{{baseUrl}}"],
+              "path": ["prescriptions"]
+            },
+            "description": "Même exigence que pour le bris de glace : au moins 10 caractères.\n\nUn champ libre qu'on peut remplir d'un « ok » ne trace rien. La contrainte est aussi écrite en base, pas seulement dans le code."
+          }
+        },
+        {
+          "name": "9. Prescrire avec justification → 201, passage outre tracé",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('201 : l ordonnance est créée', () => pm.response.to.have.status(201));",
+                  "pm.test('l alerte reste attachée à l ordonnance', () => pm.expect(pm.response.json().alertes.length).to.be.above(0));",
+                  "pm.collectionVariables.set('prescriptionId', pm.response.json().resourceId);",
+                  "console.log('Ordonnance :', pm.response.json().resourceId);"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient\": \"{{patientId}}\",\n  \"medicament\": \"AMOX500\",\n  \"posologie\": \"1 g x 3/j pendant 7 jours\",\n  \"venue\": \"{{encounterParcoursId}}\",\n  \"justification\": \"Allergie rapportée par la famille, jamais documentée. Test de provocation réalisé ce jour, négatif. Prescription maintenue sous surveillance.\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/prescriptions",
+              "host": ["{{baseUrl}}"],
+              "path": ["prescriptions"]
+            },
+            "description": "Le médecin garde la main — c'est lui qui soigne. Mais sa décision est conservée en append-only : la trace résiste à UPDATE et DELETE.\n\nLe passage outre est enregistré dès qu'une alerte a été PRÉSENTÉE, pas seulement quand elle bloquait. C'est ce qui permet de mesurer la fatigue d'alerte : un fort taux de passage outre sur des alertes non bloquantes accuse les règles, pas les prescripteurs."
+          }
+        },
+        {
+          "name": "10. Relire l'ordonnance : elle nomme son prescripteur",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('200', () => pm.response.to.have.status(200));",
+                  "pm.test('le prescripteur est nommé', () => pm.expect(pm.response.json().requester.reference).to.match(/^Practitioner/));",
+                  "pm.test('le code ATC est présent', () => pm.expect(JSON.stringify(pm.response.json().medicationCodeableConcept)).to.include('whocc.no/atc'));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/fhir/MedicationRequest/{{prescriptionId}}",
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "MedicationRequest", "{{prescriptionId}}"]
+            },
+            "description": "Imputabilité : sans prescripteur nommé, une ordonnance n'a aucune valeur probante.\n\nElle porte aussi le code ATC, ce qui la rend exploitable par un contrôle ultérieur — le contraire d'une prescription en texte libre."
+          }
+        },
+        {
+          "name": "11. Médicament hors formulaire → 404",
+          "event": [
+            {
+              "listen": "test",
+              "script": {
+                "type": "text/javascript",
+                "exec": [
+                  "pm.test('404', () => pm.response.to.have.status(404));",
+                  "pm.test('le refus explique pourquoi', () => pm.expect(JSON.stringify(pm.response.json())).to.include('formulaire'));",
+                  "console.log(JSON.stringify(pm.response.json().issue, null, 2));"
+                ]
+              }
+            }
+          ],
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Content-Type",
+                "value": "application/json"
+              },
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"patient\": \"{{patientId}}\",\n  \"medicament\": \"DOLIPRANE\",\n  \"posologie\": \"1 g x 3/j\",\n  \"venue\": \"{{encounterParcoursId}}\"\n}"
+            },
+            "url": {
+              "raw": "{{baseUrl}}/prescriptions",
+              "host": ["{{baseUrl}}"],
+              "path": ["prescriptions"]
+            },
+            "description": "La prescription en texte libre est impossible, et c'est délibéré : sans code, aucun contrôle d'allergie ne peut s'appliquer.\n\nUn champ libre serait plus commode pour le prescripteur, et rendrait le module entier décoratif."
+          }
+        }
+      ]
+    },
+    {
+      "name": "4 — Ce que le serveur REFUSE (et pourquoi)",
       "item": [
         {
           "name": "Requête non bornée → 403",
@@ -967,13 +1300,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"]
             },
             "description": "Sans paramètre patient, cette requête balaierait tout l'établissement.\n\nDans un dossier médical, une requête non bornée n'est pas une consultation : c'est une extraction. C'est la forme que prend une fuite de masse."
           }
@@ -1002,13 +1330,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}&_include=Observation:patient",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"],
               "query": [
                 {
                   "key": "patient",
@@ -1047,13 +1370,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation?patient=abc'; DROP TABLE fhir_resource; --",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"],
               "query": [
                 {
                   "key": "patient",
@@ -1087,13 +1405,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"],
               "query": [
                 {
                   "key": "patient",
@@ -1132,13 +1445,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"],
               "query": [
                 {
                   "key": "patient",
@@ -1176,13 +1484,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Observation?patient={{patientId}}",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Observation"
-              ],
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Observation"],
               "query": [
                 {
                   "key": "patient",
@@ -1216,14 +1519,8 @@
             ],
             "url": {
               "raw": "{{baseUrl}}/fhir/Licorne/123",
-              "host": [
-                "{{baseUrl}}"
-              ],
-              "path": [
-                "fhir",
-                "Licorne",
-                "123"
-              ]
+              "host": ["{{baseUrl}}"],
+              "path": ["fhir", "Licorne", "123"]
             }
           }
         }
