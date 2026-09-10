@@ -5,6 +5,10 @@ De zéro à un serveur qui répond, en cinq étapes. Comptez cinq minutes.
 > Machine de développement actuelle : Windows, PostgreSQL 18 installé **hors PATH**,
 > pas de Docker. Les commandes ci-dessous en tiennent compte.
 
+> **Quel terminal ?** Les deux marchent, mais pas avec la même syntaxe. Chaque étape
+> qui diffère est donnée dans les deux. Si vous hésitez, prenez **PowerShell** : c'est
+> celui qui s'ouvre par défaut sur cette machine.
+
 ---
 
 ## 0. Prérequis
@@ -16,6 +20,14 @@ De zéro à un serveur qui répond, en cinq étapes. Comptez cinq minutes.
 | npm | ≥ 10 | `npm -v` |
 
 **PostgreSQL n'est pas dans le PATH sur cette machine.** À faire dans chaque terminal :
+
+PowerShell :
+
+```powershell
+$env:Path = "C:\Program Files\PostgreSQL\18\bin;" + $env:Path
+```
+
+Git Bash :
 
 ```bash
 export PATH="/c/Program Files/PostgreSQL/18/bin:$PATH"
@@ -54,8 +66,11 @@ quelqu'un finira par le faire.
 
 ## 3. Appliquer les migrations
 
+Le mot de passe de la base est fourni par l'environnement chargé à l'étape 4. Si vous
+migrez avant, posez-le à la main — PowerShell : `$env:PGPASSWORD = "dmpn_dev_only"`,
+Git Bash : `export PGPASSWORD=dmpn_dev_only`.
+
 ```bash
-export PGPASSWORD=dmpn_dev_only
 npm run db:migrate
 ```
 
@@ -77,7 +92,23 @@ ne peut pas être supprimée, que l'audit résiste à une réécriture, qu'un li
 npm run dev:keys
 ```
 
-Crée `.dev-keys.json` et `.dev-env.sh` (tous deux gitignorés).
+Cette commande écrit trois fichiers, tous gitignorés :
+
+| Fichier | Rôle |
+|---|---|
+| `.dev-keys.json` | la paire de clés ; `npm run dev:token` y prend la clé **privée** pour signer |
+| `.dev-env.sh` | l'environnement pour **Git Bash** (clé publique, émetteur, destinataire, `PGPASSWORD`) |
+| `.dev-env.ps1` | le même, pour **PowerShell** |
+
+Les deux fichiers d'environnement sont **régénérés à chaque fois**, jamais tenus à la
+main. C'est délibéré : ils contiennent la clé publique dérivée de la clé privée. Tant
+qu'ils étaient édités à la main, régénérer les clés laissait derrière une clé publique
+périmée — et le serveur rejetait alors **tous** les jetons par un `401` dont rien
+n'indiquait la cause.
+
+Corollaire : **relancer `npm run dev:keys` invalide tous les jetons déjà émis.** Si vos
+requêtes Postman se mettent brutalement à répondre `401`, c'est la première chose à
+regarder — il suffit de redemander un jeton.
 
 **Il n'existe aucun mode qui désactive l'authentification.** En développement on signe
 avec une clé locale, mais la signature, l'émetteur, le destinataire et l'expiration
@@ -88,11 +119,28 @@ activé en production.
 
 ## 5. Lancer le serveur
 
-```bash
-source .dev-env.sh && export PGPASSWORD=dmpn_dev_only && npm run hospital
+Il faut **charger l'environnement dans le terminal, puis lancer** — les deux dans la
+même fenêtre, car les variables ne survivent pas d'un terminal à l'autre.
+
+PowerShell (le point isolé en tête est indispensable : il exécute le fichier *dans*
+la session courante ; sans lui les variables disparaissent avec le sous-processus) :
+
+```powershell
+. ./.dev-env.ps1 ; npm run hospital
 ```
 
-Le serveur écoute sur **http://localhost:3000**.
+Git Bash :
+
+```bash
+source .dev-env.sh && npm run hospital
+```
+
+Le serveur écoute sur **http://localhost:3000**. La première commande compile les
+bibliothèques avant de démarrer : comptez une trentaine de secondes, c'est normal.
+
+**Laissez ce terminal ouvert** — c'est le serveur. Tout le reste (jetons, vérifications,
+Postman) se fait dans une **seconde** fenêtre, où il faut recharger l'environnement de
+la même façon.
 
 | Base | Contenu |
 |---|---|
@@ -144,11 +192,25 @@ curl -H "Authorization: Bearer $TOKEN" "http://localhost:3000/fhir/Observation?p
 3. Lancer les dossiers **dans l'ordre** : chaque requête enregistre ce dont la suivante
    a besoin (identifiant patient, venue, observation).
 
-La collection raconte un parcours complet : admission d'un patient sans papiers,
-détection de doublon, ouverture d'une prise en charge, enregistrement d'une constante,
-amendement — puis une série de refus **volontaires** (requête non bornée, paramètre non
-supporté, praticien sans relation de soin, bris de glace sans justification) avec
-l'explication de chacun.
+La collection raconte un parcours complet, dossier par dossier :
+
+| Dossier | Ce qu'il montre |
+|---|---|
+| **0 — Découverte** | Ce que le serveur annonce, et ce qu'il refuse sans jeton |
+| **1 — Guichet** | Admission d'un patient sans papiers, détection de doublon, file NPI |
+| **2 — Parcours de soin** | Prise en charge, constante, amendement, historique |
+| **2 bis — Venue, lit, sortie** | Venue, attribution de lit, sortie, frise du patient |
+| **3 — Prescription et contrôle d'allergie** | Le module le plus sensible — 11 requêtes |
+| **4 — Ce que le serveur REFUSE** | Une série de refus **volontaires**, chacun expliqué |
+
+Le dossier 3 se lit comme une démonstration, pas comme une liste d'appels : statut
+allergique inconnu avant tout enregistrement, alerte bloquante sur l'amoxicilline,
+**absence d'alerte sur l'azithromycine** — l'alternative sûre —, croisement avec les
+céphalosporines signalé mais non bloquant, puis passage outre justifié et tracé.
+
+Chaque requête porte dans sa description la décision de conception qu'elle illustre et
+l'alternative écartée. Les tests Postman sont réellement assertifs : **25 assertions
+sur le seul dossier 3**, rejouées contre un serveur réel avant livraison.
 
 **Ordre imposé, et ce n'est pas un défaut :** une lecture clinique renvoie `403` tant
 qu'aucune prise en charge n'est ouverte. C'est le comportement attendu — un rôle
@@ -164,7 +226,7 @@ Serveur démarré, dans un autre terminal :
 export PGPASSWORD=dmpn_dev_only && npm run verify
 ```
 
-Enchaîne les sept suites — 228 vérifications, toutes exécutées :
+Enchaîne les sept suites — 229 vérifications, toutes exécutées :
 
 | Suite | Contenu |
 |---|---|
@@ -175,7 +237,7 @@ Enchaîne les sept suites — 228 vérifications, toutes exécutées :
 | `db:verify:access` | 20 vérifications du contrôle d'accès |
 | `db:verify:admission` | 29 vérifications du guichet |
 | `db:verify:parcours` | 28 vérifications du parcours de soin |
-| `db:verify:prescription` | 29 vérifications du contrôle d'allergie |
+| `db:verify:prescription` | 30 vérifications du contrôle d'allergie |
 
 Les scripts sont rejouables : ils nettoient les données qu'ils créent.
 
@@ -187,8 +249,10 @@ Les scripts sont rejouables : ils nettoient les données qu'ils créent.
 |---|---|
 | `psql: command not found` | PATH — voir §0 |
 | `fe_sendauth: no password supplied` | `export PGPASSWORD=dmpn_dev_only` oublié |
-| `DMPN_ISSUER et DMPN_AUDIENCE sont obligatoires` | `source .dev-env.sh` oublié |
-| `401` partout | Jeton absent, expiré, ou clés régénérées depuis (`npm run dev:keys` invalide les anciens jetons) |
+| `DMPN_ISSUER et DMPN_AUDIENCE sont obligatoires` | Environnement non chargé dans **ce** terminal — voir §5 |
+| `source : terme non reconnu` | Vous êtes dans PowerShell : `. ./.dev-env.ps1` |
+| `.dev-env.ps1 n'existe pas` | `npm run dev:keys` d'abord |
+| `401` partout | Jeton absent, expiré, ou clés régénérées depuis — `npm run dev:keys` invalide **tous** les jetons antérieurs |
 | `403` sur une lecture clinique | Normal : aucune prise en charge ouverte pour ce praticien |
 | `Cannot find module '@dmpn/…'` | `npm run build:libs` avant l'app — voir CLAUDE.md §5.2 |
 | Le port 3000 est occupé | `PORT=3001 npm run hospital` |

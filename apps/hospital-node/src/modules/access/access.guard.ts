@@ -205,11 +205,18 @@ export class AccessGuard implements CanActivate {
       };
     }
 
+    // FHIR R4 ne nomme pas le sujet de la même façon partout : Observation,
+    // Condition et Encounter portent « subject », mais AllergyIntolerance et
+    // Immunization portent « patient ». Ne lire que « subject » rejetait une
+    // ressource pourtant conforme par un 403 « requête non bornée », que rien
+    // ne permettait de relier au vrai problème.
     const body = req.body as Record<string, unknown> | undefined;
-    const subject = body?.['subject'] as { reference?: string } | undefined;
-    if (subject?.reference) {
+    const sujet =
+      (body?.['subject'] as { reference?: string } | undefined) ??
+      (body?.['patient'] as { reference?: string } | undefined);
+    if (sujet?.reference) {
       return {
-        patientRef: subject.reference,
+        patientRef: sujet.reference,
         confidentiality:
           (readPath(body, ['meta', 'security', '0', 'code']) as Confidentiality) ?? 'normal',
       };

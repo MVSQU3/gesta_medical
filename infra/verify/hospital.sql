@@ -113,8 +113,13 @@ BEGIN
 END $$;
 
 -- --- 7. L'audit est-il inaltérable ? ---
+-- L acteur est unique a ce test : l assertion porte sur LA ligne inseree ici,
+-- jamais sur le contenu global de la table. Le serveur tourne pendant que verify
+-- s execute (c est ce que decrit DEMARRAGE.md) et chaque requete qu il sert ecrit
+-- un evenement d audit legitime. Compter toute la table faisait echouer ce test
+-- des que l application faisait son travail.
 INSERT INTO audit_event (actor, actor_org, action, outcome, hash)
-VALUES ('dr.kouame', 'CHU-COCODY', 'read', 'success', '\x00'::bytea);
+VALUES ('verif7.audit', 'CHU-COCODY', 'read', 'success', '\x00'::bytea);
 
 UPDATE audit_event SET outcome = 'denied';
 DELETE FROM audit_event;
@@ -122,7 +127,8 @@ DELETE FROM audit_event;
 DO $$
 DECLARE n int; o text;
 BEGIN
-  SELECT count(*), max(outcome) INTO n, o FROM audit_event;
+  SELECT count(*), max(outcome) INTO n, o
+  FROM audit_event WHERE actor = 'verif7.audit';
   IF n <> 1 OR o <> 'success' THEN
     RAISE EXCEPTION 'ECHEC CRITIQUE : audit alterable (n=%, outcome=%)', n, o;
   END IF;

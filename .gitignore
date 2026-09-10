@@ -6,6 +6,7 @@ dist/
 !.env.example
 .dev-keys.json
 .dev-env.sh
+.dev-env.ps1
 
 # Artefacts de compilation egares dans les sources
 libs/*/src/**/*.js

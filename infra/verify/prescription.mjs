@@ -87,23 +87,41 @@ await db.query(
   [patientRef],
 );
 
-/** Enregistre une allergie FHIR sur le patient courant. */
+/**
+ * Enregistre une allergie sur le patient courant, PAR L API et sous la forme
+ * FHIR R4 conforme.
+ *
+ * Deux choses se jouent ici, et la seconde a deja mordu.
+ *
+ * 1. On passe par POST /fhir/AllergyIntolerance, pas par un INSERT direct.
+ *    Un test qui ecrit en base contourne exactement ce qu il pretend
+ *    verifier : la chaine reelle d ecriture puis de relecture.
+ *
+ * 2. Le champ est « patient », pas « subject ». FHIR R4 nomme ainsi
+ *    l element sur AllergyIntolerance. La colonne generee patient_ref ne
+ *    lisait que « subject » : une allergie conforme etait rattachee a
+ *    personne, le controle repondait « INCONNU » et laissait passer le
+ *    medicament. Corrige par la migration 008 ; ce test est ce qui empeche
+ *    la regression.
+ */
 async function ajouterAllergie(atc, label, criticality, status) {
-  await db.query(
-    `INSERT INTO fhir_resource (resource_type, content, owner_org)
-     VALUES ('AllergyIntolerance', jsonb_build_object(
-       'resourceType','AllergyIntolerance',
-       'subject', jsonb_build_object('reference', $1::text),
-       'criticality', $3::text,
-       'verificationStatus', jsonb_build_object('coding', jsonb_build_array(
-          jsonb_build_object('code', $4::text))),
-       'code', jsonb_build_object(
-          'text', $5::text,
-          'coding', jsonb_build_array(jsonb_build_object(
-            'system', $6::text, 'code', $2::text, 'display', $5::text)))
-     ), 'CHU-COCODY')`,
-    [patientRef, atc, criticality, status, label, ATC],
-  );
+  const r = await call('/fhir/AllergyIntolerance', {
+    token: medecin,
+    method: 'POST',
+    body: {
+      resourceType: 'AllergyIntolerance',
+      patient: { reference: patientRef },
+      criticality,
+      verificationStatus: { coding: [{ code: status }] },
+      code: {
+        text: label,
+        coding: [{ system: ATC, code: atc, display: label }],
+      },
+    },
+  });
+  if (r.status !== 201) {
+    throw new Error(`allergie non enregistree (${r.status}) : ${JSON.stringify(r.json)}`);
+  }
 }
 
 // -------------------------------------------------------------------------
@@ -116,6 +134,22 @@ check('sans allergie enregistrée, le statut est INCONNU', true, /INCONNU/.test(
 check('et ce n’est pas présenté comme « aucune allergie »', true, /ne signifie pas/.test(avantAllergie.json?.statutAllergique ?? ''));
 
 await ajouterAllergie('J01C', 'Pénicillines', 'high', 'confirmed');
+
+// -------------------------------------------------------------------------
+// Régression : l'allergie ci-dessus a été écrite par l'API avec le champ
+// « patient », la forme FHIR R4 correcte pour AllergyIntolerance. Tant que
+// patient_ref ne lisait que « subject », elle n'était rattachée à personne :
+// le contrôle répondait « INCONNU » et laissait passer l'amoxicilline chez
+// un allergique à la pénicilline. Ce contrôle est ce qui l'interdit.
+// -------------------------------------------------------------------------
+const relue = await call(`/prescriptions/verifier?patient=${pid}&medicament=AMOX500`, {
+  token: medecin,
+});
+check(
+  'une allergie écrite en FHIR conforme (« patient ») est bien rattachée au patient',
+  'renseigné',
+  relue.json?.statutAllergique,
+);
 
 // -------------------------------------------------------------------------
 // Le cas qui justifie tout le module

@@ -21,7 +21,7 @@
     "national": "npm run start:dev --workspace apps/national-index",
     "web": "npm run start --workspace apps/web",
     "db:up": "docker compose -f infra/docker-compose.yml up -d",
-    "db:migrate:hospital": "psql -w -U dmpn -h localhost -d dmpn_hospital -v ON_ERROR_STOP=1 -f infra/migrations/hospital/001_fhir_core.sql -f infra/migrations/hospital/002_admin_local.sql -f infra/migrations/hospital/003_consent_cache.sql -f infra/migrations/hospital/004_admission.sql -f infra/migrations/hospital/005_parcours.sql -f infra/migrations/hospital/006_prescription.sql -f infra/migrations/hospital/seed_reference.sql",
+    "db:migrate:hospital": "psql -w -U dmpn -h localhost -d dmpn_hospital -v ON_ERROR_STOP=1 -f infra/migrations/hospital/001_fhir_core.sql -f infra/migrations/hospital/002_admin_local.sql -f infra/migrations/hospital/003_consent_cache.sql -f infra/migrations/hospital/004_admission.sql -f infra/migrations/hospital/005_parcours.sql -f infra/migrations/hospital/006_prescription.sql -f infra/migrations/hospital/007_reset_transient.sql -f infra/migrations/hospital/008_patient_ref_fhir_conforme.sql -f infra/migrations/hospital/seed_reference.sql",
     "db:migrate:national": "psql -w -U dmpn -h localhost -d dmpn_national -v ON_ERROR_STOP=1 -f infra/migrations/national/001_identity_mpi.sql -f infra/migrations/national/002_directory_registry_consent.sql",
     "db:migrate": "npm run db:migrate:hospital && npm run db:migrate:national",
     "db:verify:hospital": "psql -w -U dmpn -h localhost -d dmpn_hospital -f infra/verify/hospital.sql",

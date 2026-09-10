@@ -60,15 +60,20 @@ casse toute chaîne SQL ou JavaScript mal échappée.
 - Bases : `dmpn_hospital` et `dmpn_national`, **séparées volontairement** (la séparation
   fédérée traduite en infrastructure : aucune jointure possible entre clinique et identité).
 - Rôle : `dmpn` / mot de passe `dmpn_dev_only` (développement uniquement).
-- Clés de dev : `npm run dev:keys` génère `.dev-keys.json` + `.dev-env.sh` (gitignorés).
+- Clés de dev : `npm run dev:keys` génère `.dev-keys.json`, `.dev-env.sh` et
+  `.dev-env.ps1` (les trois gitignorés). Les deux fichiers d'environnement sont
+  **réécrits à chaque appel** — voir §5.8.
+- **Deux terminaux coexistent sur cette machine.** PowerShell est celui par défaut, mais
+  `npm run db:verify:api` appelle `bash`. Charger l'environnement dans le terminal
+  d'où l'on lance : `. ./.dev-env.ps1` (PowerShell) ou `source .dev-env.sh` (Git Bash).
 - Node 24 : exécute TypeScript nativement (voir pièges §5).
 
 ```bash
 export PATH="/c/Program Files/PostgreSQL/18/bin:$PATH"
-export PGPASSWORD=dmpn_dev_only
-npm run dev:keys && source .dev-env.sh
+npm run dev:keys          # écrit aussi PGPASSWORD dans les fichiers d'environnement
+source .dev-env.sh        # PowerShell : . ./.dev-env.ps1
 npm run hospital          # http://localhost:3000
-npm run verify            # les 7 suites, 228 vérifications
+npm run verify            # les 7 suites, 229 vérifications (autre terminal, environnement rechargé)
 ```
 
 ---
@@ -96,6 +101,7 @@ libs/
 infra/
   migrations/hospital/    001 FHIR · 002 admin · 003 consentement · 004 admission · 005 parcours
                           006 prescription · 007 reset (registre reference_table)
+                          008 patient_ref conforme FHIR (subject OU patient)
                           seed_reference.sql — données de PARAMÉTRAGE, à rejouer après tout nettoyage
   migrations/national/    001 MPI · 002 annuaire/registre/consentement
   verify/                 scripts de vérification comportementale
@@ -118,13 +124,13 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 
 ## 4. État réel
 
-**228 vérifications, toutes exécutées** (jamais déclaratives) : 84 tests TypeScript ·
-19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours · 29 prescription.
+**229 vérifications, toutes exécutées** (jamais déclaratives) : 84 tests TypeScript ·
+19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours · 30 prescription.
 
 | Fait | Pas fait |
 |---|---|
 | Schéma complet (30 tables), vérifié sur PostgreSQL 18 | Application `national-index` (aucun code) |
-| Serveur FHIR : CRUD, recherche, historique, capacités | Frontend Angular (rien) |
+| Serveur FHIR : CRUD, recherche, historique, capacités (`subject` **et** `patient`) | Frontend Angular (rien) |
 | Authentification OIDC + ABAC + bris de glace | Publication réelle de l’outbox vers le national |
 | Audit à chaîne de hachage | Synchronisation réelle vers le national (outbox écrite, pas publiée) |
 | Admission, recherche guichet, détection de doublons, file NPI | Profils FHIR formels (`StructureDefinition`) |
@@ -236,7 +242,50 @@ dans sa propre migration ; aucun script n'a plus rien à savoir.
   La justification de bris de glace est du texte libre : avec un espace comme séparateur,
   `("a b","c")` et `("a","b c")` produisent le même hachage — deux accès interchangeables.
 
-### 5.8 Piège outillage (Bash sous Windows)
+### 5.8 Un fichier dérivé ne se tient jamais à la main
+
+`.dev-env.sh` a été écrit à la main une fois, puis `npm run dev:keys` a régénéré la
+paire de clés sans le toucher. La clé **publique** exportée ne correspondait donc plus à
+la clé **privée** qui signe les jetons : le serveur démarrait normalement et rejetait
+ensuite *toutes* les requêtes par un `401`, sans que rien n'oriente vers la cause. Le
+guide de démarrage décrivait pourtant une commande qui ne produisait pas ce fichier.
+
+`dev-keys.mjs` écrit désormais lui-même `.dev-env.sh` **et** `.dev-env.ps1`. Règle
+générale, valable au-delà de ce cas : si une valeur se déduit d'une autre, elle est
+produite par le même script, jamais recopiée.
+
+Corollaire à connaître : **`npm run dev:keys` invalide tous les jetons déjà émis.** Un
+`401` soudain sur une collection Postman qui marchait vient presque toujours de là.
+
+### 5.9 FHIR ne nomme pas le patient de la même façon partout
+
+`Observation`, `Condition` et `Encounter` portent **`subject`**.
+`AllergyIntolerance` et `Immunization` portent **`patient`**. Le projet n'a
+longtemps lu que `subject`, à **deux** endroits :
+
+1. la colonne générée `patient_ref` (migration 001) ;
+2. la résolution de cible de `AccessGuard` pour les écritures.
+
+Conséquences, dans cet ordre : une `AllergyIntolerance` **conforme** était refusée
+par un `403 « requête non bornée »` ; et si on la contournait, elle n'était rattachée
+à aucun patient — le contrôle d'allergie répondait alors *« statut allergique INCONNU »*
+et laissait passer l'amoxicilline chez un allergique à la pénicilline.
+
+Le mode de défaillance le plus dangereux possible pour ce module : **silencieux, et du
+côté permissif.** Corrigé par la migration 008 (`COALESCE` des deux chemins) et dans
+le garde.
+
+**Ce qui l'avait masqué mérite plus d'attention que le bug lui-même.**
+`infra/verify/prescription.mjs` créait ses allergies par `INSERT` SQL direct, avec
+`subject`. Les 29 vérifications passaient au vert en contournant exactement la chaîne
+qu'elles prétendaient éprouver. Un test qui n'emprunte pas le chemin réel n'atteste de
+rien : il vérifie l'idée qu'on se fait du système, pas le système. Les allergies
+passent désormais par `POST /fhir/AllergyIntolerance`.
+
+Corollaire pour la suite : toute ressource FHIR ajoutée doit être vérifiée **par
+l'API**, dans sa forme conforme — pas insérée en base par commodité de test.
+
+### 5.10 Piège outillage (Bash sous Windows)
 
 - Les heredocs et `node -e "…"` contenant du **texte français accentué**, des `$`, des backticks
   ou des apostrophes se font massacrer par le shell. Symptômes vus : `unexpected EOF`,
