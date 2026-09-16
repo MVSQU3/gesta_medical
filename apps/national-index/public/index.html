@@ -1,0 +1,429 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Identitovigilance — DMPN</title>
+<style>
+  /*
+   * Console d'identitovigilance.
+   *
+   * Sobre volontairement. Cet écran sert à trancher si deux dossiers
+   * désignent la même personne : tout ornement détourne l'attention des
+   * seules données qui comptent, les traits d'identité.
+   */
+  :root {
+    --fond:       #f7f8f6;
+    --surface:    #ffffff;
+    --encre:      #17211c;
+    --encre-doux: #55635b;
+    --trait:      #d9e0da;
+    --trait-net:  #b9c4bc;
+    --accent:     #0f6b4f;
+    --identique:  #e6f0ea;
+    --different:  #fbe9de;
+    --different-net: #a8491a;
+    --absent:     #f0f1ef;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --fond:       #0e1512;
+      --surface:    #16201b;
+      --encre:      #e6ebe4;
+      --encre-doux: #9daba2;
+      --trait:      #253129;
+      --trait-net:  #35443b;
+      --accent:     #5bc79a;
+      --identique:  #152a21;
+      --different:  #2f2018;
+      --different-net: #e0925c;
+      --absent:     #1b2420;
+    }
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--fond); color: var(--encre);
+    font: 15px/1.55 -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  .bandeau {
+    background: var(--surface); border-bottom: 1px solid var(--trait);
+    padding: .8rem 1.25rem; display: flex; gap: 1rem; align-items: center;
+    flex-wrap: wrap; position: sticky; top: 0; z-index: 10;
+  }
+  .bandeau h1 { font-size: 1rem; margin: 0; font-weight: 650; letter-spacing: .01em; }
+  .bandeau .sep { flex: 1; }
+  input[type=password], input[type=text], textarea, select {
+    font: inherit; padding: .45rem .6rem; border: 1px solid var(--trait-net);
+    border-radius: 3px; background: var(--surface); color: var(--encre);
+  }
+  textarea { width: 100%; min-height: 4.5rem; resize: vertical; }
+  button {
+    font: inherit; padding: .45rem .9rem; border-radius: 3px; cursor: pointer;
+    border: 1px solid var(--trait-net); background: var(--surface); color: var(--encre);
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  button:focus-visible, input:focus-visible, textarea:focus-visible { outline: 2px solid var(--accent); outline-offset: 1px; }
+  main { max-width: 68rem; margin: 0 auto; padding: 1.25rem; }
+  .carte {
+    background: var(--surface); border: 1px solid var(--trait);
+    border-radius: 4px; padding: 1rem 1.15rem; margin-bottom: 1rem;
+  }
+  .file-item {
+    display: grid; grid-template-columns: 3.2rem 1fr auto; gap: .2rem 1rem;
+    align-items: baseline; padding: .7rem 0; border-top: 1px solid var(--trait);
+    cursor: pointer;
+  }
+  .file-item:first-of-type { border-top: 0; }
+  .file-item:hover { background: var(--absent); }
+  .prio {
+    font-variant-numeric: tabular-nums; font-weight: 650; font-size: .82rem;
+    padding: .1rem .45rem; border: 1px solid var(--trait-net); border-radius: 3px;
+    text-align: center;
+  }
+  .prio.urgent { border-color: var(--different-net); color: var(--different-net); }
+  .meta { font-size: .82rem; color: var(--encre-doux); }
+  .npi { font-family: ui-monospace, Consolas, monospace; font-size: .8rem; color: var(--encre-doux); }
+  table { width: 100%; border-collapse: collapse; margin: .75rem 0; }
+  th, td { text-align: left; padding: .5rem .6rem; border-bottom: 1px solid var(--trait); vertical-align: top; }
+  th { font-size: .74rem; text-transform: uppercase; letter-spacing: .07em; color: var(--encre-doux); font-weight: 650; }
+  td.trait { font-weight: 600; white-space: nowrap; }
+  tr.identique td:not(.trait) { background: var(--identique); }
+  tr.different td:not(.trait) { background: var(--different); }
+  tr.different td.trait { color: var(--different-net); }
+  tr.absent td:not(.trait) { background: var(--absent); color: var(--encre-doux); font-style: italic; }
+  .verdict { font-size: .78rem; text-transform: uppercase; letter-spacing: .05em; }
+  /*
+   * Les deux issues ont le MEME poids visuel, et c'est le point le plus
+   * important de cet ecran. Si « Fusionner » etait un gros bouton vert et
+   * « Rejeter » un lien discret, les agents fusionneraient — l'interface le
+   * leur suggererait. Une fusion erronee place le dossier medical d'une
+   * personne dans celui d'une autre.
+   */
+  .issues { display: grid; grid-template-columns: 1fr 1fr; gap: 1rem; margin-top: 1rem; }
+  .issue { border: 1px solid var(--trait-net); border-radius: 4px; padding: .9rem; }
+  .issue h3 { margin: 0 0 .35rem; font-size: .92rem; }
+  .issue p { margin: 0 0 .7rem; font-size: .85rem; color: var(--encre-doux); }
+  .issue button { width: 100%; }
+  .score { font-size: .8rem; color: var(--encre-doux); font-variant-numeric: tabular-nums; }
+  .avis {
+    border-left: 3px solid var(--accent); background: var(--identique);
+    padding: .6rem .8rem; font-size: .86rem; margin: .8rem 0;
+  }
+  .avis.alerte { border-left-color: var(--different-net); background: var(--different); }
+  .vide { color: var(--encre-doux); padding: 2rem 0; text-align: center; }
+  [hidden] { display: none !important; }
+  .compteur { font-size: .78rem; color: var(--encre-doux); }
+</style>
+</head>
+<body>
+
+<div class="bandeau">
+  <h1>Identitovigilance</h1>
+  <span class="meta" id="etat">jeton requis</span>
+  <span class="sep"></span>
+  <input type="password" id="jeton" placeholder="Coller le jeton identity-officer" size="28" autocomplete="off">
+  <button id="connecter">Ouvrir la file</button>
+</div>
+
+<main>
+  <div class="carte" id="aide">
+    <p style="margin:0 0 .5rem"><strong>Comment obtenir un jeton</strong></p>
+    <p class="meta" style="margin:0 0 .5rem">
+      Dans un terminal, à la racine du projet :
+      <code>npm run dev:token -- --role identity-officer --org CHU-COCODY</code>
+    </p>
+    <p class="meta" style="margin:0">
+      Le jeton n'est gardé qu'en mémoire : il disparaît si vous rechargez la page.
+      C'est délibéré — sur un poste partagé, un jeton qui survit à la fermeture
+      de l'onglet est un jeton qu'un autre agent peut réutiliser sous votre nom.
+    </p>
+  </div>
+
+  <section id="file" hidden>
+    <div class="carte">
+      <div style="display:flex;align-items:baseline;gap:1rem">
+        <strong>Doublons suspectés</strong>
+        <span class="compteur" id="compteur"></span>
+        <span class="sep" style="flex:1"></span>
+        <button id="rafraichir">Rafraîchir</button>
+      </div>
+      <div id="liste"></div>
+    </div>
+  </section>
+
+  <section id="detail" hidden></section>
+</main>
+
+<script>
+/*
+ * Aucune dependance, aucun chargement distant : un hopital travaille en
+ * connectivite intermittente, et une console d'administration qui exige
+ * Internet pour s'afficher est une console indisponible le jour ou l'on en a
+ * besoin.
+ */
+const API = location.origin;
+
+// En memoire uniquement. Voir la note affichee a l'utilisateur.
+let jeton = null;
+let revues = [];
+
+// La revue actuellement ouverte. Memorisee explicitement : une version
+// precedente la retrouvait en cherchant son NPI dans le HTML affiche, ce qui
+// aurait designe la mauvaise revue des que deux d'entre elles partagent un
+// candidat. Sur un ecran qui fusionne des identites, « a peu pres la bonne
+// ligne » n'est pas acceptable.
+let revueOuverte = null;
+
+const $ = (id) => document.getElementById(id);
+
+async function api(chemin, options = {}) {
+  const r = await fetch(API + chemin, {
+    ...options,
+    headers: {
+      'Content-Type': 'application/json',
+      Authorization: 'Bearer ' + jeton,
+      ...(options.headers || {}),
+    },
+  });
+  const json = await r.json().catch(() => null);
+  return { status: r.status, json };
+}
+
+function echapper(s) {
+  return String(s ?? '').replace(/[&<>"']/g, (c) =>
+    ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+$('connecter').onclick = async () => {
+  jeton = $('jeton').value.trim();
+  if (!jeton) return;
+  await charger();
+};
+
+$('rafraichir').onclick = () => charger();
+
+async function charger() {
+  $('etat').textContent = 'chargement…';
+  const r = await api('/identitovigilance');
+
+  if (r.status === 401) { $('etat').textContent = 'jeton invalide ou expiré'; return; }
+  if (r.status === 403) {
+    $('etat').textContent = 'rôle insuffisant';
+    afficherAvis("Ce jeton n'a pas le rôle « identity-officer ». Un agent d'accueil " +
+      "peut admettre un patient, il ne fusionne pas d'identités nationales : une erreur " +
+      "placerait le dossier médical d'une personne dans celui d'une autre.", true);
+    return;
+  }
+  if (r.status !== 200) { $('etat').textContent = 'erreur ' + r.status; return; }
+
+  revues = r.json.revues || [];
+  $('etat').textContent = 'connecté';
+  $('aide').hidden = true;
+  $('file').hidden = false;
+  $('detail').hidden = true;
+  rendreFile();
+}
+
+function rendreFile() {
+  $('compteur').textContent = revues.length === 0
+    ? 'aucune revue en attente'
+    : revues.length + ' en attente';
+
+  if (revues.length === 0) {
+    $('liste').innerHTML = '<div class="vide">La file est vide.</div>';
+    return;
+  }
+
+  $('liste').innerHTML = revues.map((r, i) => {
+    const t = r.traits || {};
+    const nom = [t.familyName, t.givenName].filter(Boolean).join(' ') || '(traits absents)';
+    const date = new Date(r.createdAt).toLocaleDateString('fr-FR');
+    return `
+      <div class="file-item" data-i="${i}" tabindex="0" role="button">
+        <span class="prio ${r.priority <= 2 ? 'urgent' : ''}">${r.priority}</span>
+        <span>
+          <strong>${echapper(nom)}</strong>
+          <span class="meta"> — ${echapper(t.birthDate || 'date inconnue')}</span>
+          <div class="npi">${echapper(r.candidateNpi)}</div>
+        </span>
+        <span class="meta">${echapper(r.raisedBy)}<br>${date}</span>
+      </div>`;
+  }).join('');
+
+  for (const el of document.querySelectorAll('.file-item')) {
+    el.onclick = () => ouvrir(Number(el.dataset.i));
+    el.onkeydown = (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); ouvrir(Number(el.dataset.i)); } };
+  }
+}
+
+/** Libellés en clair : un agent ne lit pas `motherName`. */
+const LIBELLES = {
+  familyName: 'Nom',
+  givenName: 'Prénom',
+  birthDate: 'Date de naissance',
+  gender: 'Sexe',
+  birthPlace: 'Lieu de naissance',
+  motherName: 'Nom de la mère',
+  phone: 'Téléphone',
+};
+
+function ouvrir(i) {
+  const r = revues[i];
+  revueOuverte = r;
+  const candidat = r.traits || {};
+  const suggestions = r.suggestions || [];
+
+  $('file').hidden = true;
+  $('detail').hidden = false;
+
+  const blocs = suggestions.map((s, j) => comparer(r, candidat, s, j)).join('');
+
+  $('detail').innerHTML = `
+    <div class="carte">
+      <button id="retour">← Retour à la file</button>
+      <h2 style="font-size:1.05rem;margin:.8rem 0 .2rem">
+        Dossier examiné : ${echapper([candidat.familyName, candidat.givenName].filter(Boolean).join(' ') || '(inconnu)')}
+      </h2>
+      <div class="npi">${echapper(r.candidateNpi)}</div>
+      <div class="meta">Signalé par ${echapper(r.raisedBy)} le ${new Date(r.createdAt).toLocaleString('fr-FR')}</div>
+    </div>
+    ${blocs}`;
+
+  $('retour').onclick = () => { $('detail').hidden = true; $('file').hidden = false; };
+}
+
+function comparer(revue, candidat, suggestion, j) {
+  const autre = suggestion.traits || {};
+  const champs = Object.keys(LIBELLES);
+
+  const lignes = champs.map((c) => {
+    const a = candidat[c];
+    const b = autre[c];
+    let etat, verdict;
+    if (!a || !b) { etat = 'absent'; verdict = 'non comparable'; }
+    else if (String(a).toLowerCase() === String(b).toLowerCase()) { etat = 'identique'; verdict = 'identique'; }
+    else { etat = 'different'; verdict = 'DIFFÈRE'; }
+
+    return `<tr class="${etat}">
+      <td class="trait">${LIBELLES[c]}</td>
+      <td>${echapper(a || '—')}</td>
+      <td>${echapper(b || '—')}</td>
+      <td class="verdict">${verdict}</td>
+    </tr>`;
+  }).join('');
+
+  const differences = champs.filter((c) =>
+    candidat[c] && autre[c] && String(candidat[c]).toLowerCase() !== String(autre[c]).toLowerCase()).length;
+
+  return `
+  <div class="carte" data-suggestion="${j}">
+    <div style="display:flex;align-items:baseline;gap:1rem;flex-wrap:wrap">
+      <strong>Comparaison</strong>
+      <span class="npi">${echapper(suggestion.npi)}</span>
+      <span class="sep" style="flex:1"></span>
+      <!--
+        Le score est affiche, mais en retrait. Mis en avant, un nombre invite a
+        la deference : l'agent se rangerait a l'avis de la machine au lieu de
+        lire les traits. C'est sur les traits qu'il tranche.
+      -->
+      <span class="score">score ${Number(suggestion.score).toFixed(1)}</span>
+    </div>
+
+    ${differences > 0 ? `<div class="avis alerte">
+      ${differences} trait${differences > 1 ? 's' : ''} diffère${differences > 1 ? 'nt' : ''} entre les deux dossiers.
+      Un écart sur la date de naissance ou le nom de la mère pèse plus lourd qu'un
+      écart d'orthographe.
+    </div>` : `<div class="avis">
+      Aucun trait comparable ne diffère. Attention : cela ne prouve pas qu'il s'agit
+      de la même personne — deux homonymes nés la même année produisent le même tableau.
+    </div>`}
+
+    <table>
+      <thead><tr><th>Trait</th><th>Dossier examiné</th><th>Identité existante</th><th></th></tr></thead>
+      <tbody>${lignes}</tbody>
+    </table>
+
+    <div class="issues">
+      <div class="issue">
+        <h3>Même personne</h3>
+        <p>
+          Fusionne les deux dossiers. L'identité examinée n'est pas supprimée :
+          elle pointera vers celle que vous conservez, et la fusion reste réversible.
+        </p>
+        <label class="meta" for="surv-${j}">Identité à conserver</label>
+        <select id="surv-${j}" style="width:100%;margin:.2rem 0 .6rem">
+          <option value="${echapper(suggestion.npi)}">Conserver l'identité existante — ${echapper(suggestion.npi)}</option>
+          <option value="${echapper(revue.candidateNpi)}">Conserver le dossier examiné — ${echapper(revue.candidateNpi)}</option>
+        </select>
+        <textarea id="just-f-${j}" placeholder="Sur quoi vous fondez-vous ? (10 caractères minimum)"></textarea>
+        <button id="btn-f-${j}" disabled>Fusionner</button>
+      </div>
+
+      <div class="issue">
+        <h3>Personnes différentes</h3>
+        <p>
+          Clôt la revue et mémorise que ces deux identités sont distinctes, pour
+          qu'elles ne vous soient pas resoumises.
+        </p>
+        <textarea id="just-r-${j}" placeholder="Sur quoi vous fondez-vous ? (10 caractères minimum)"></textarea>
+        <button id="btn-r-${j}" disabled>Déclarer distinctes</button>
+      </div>
+    </div>
+    <div id="msg-${j}"></div>
+  </div>`;
+}
+
+/*
+ * Les boutons restent inertes tant que la justification n'est pas
+ * substantielle. Le serveur l'exige aussi, et la base egalement : trois
+ * niveaux, parce que celui-ci est le seul que l'agent voit, et les deux autres
+ * sont les seuls qui tiennent si quelqu'un contourne l'interface.
+ */
+document.addEventListener('input', (e) => {
+  const m = /^just-([fr])-(\d+)$/.exec(e.target.id || '');
+  if (!m) return;
+  const bouton = $(`btn-${m[1]}-${m[2]}`);
+  if (bouton) bouton.disabled = e.target.value.trim().length < 10;
+});
+
+document.addEventListener('click', async (e) => {
+  const m = /^btn-([fr])-(\d+)$/.exec(e.target.id || '');
+  if (!m) return;
+
+  const [, action, j] = m;
+  const revue = revueOuverte;
+  if (!revue) return;
+  const justification = $(`just-${action}-${j}`).value.trim();
+  const msg = $(`msg-${j}`);
+
+  e.target.disabled = true;
+  msg.innerHTML = '<div class="avis">Enregistrement…</div>';
+
+  const r = action === 'f'
+    ? await api(`/identitovigilance/${revue.id}/fusion`, {
+        method: 'POST',
+        body: JSON.stringify({ survivant: $(`surv-${j}`).value, justification }),
+      })
+    : await api(`/identitovigilance/${revue.id}/rejet`, {
+        method: 'POST',
+        body: JSON.stringify({ justification }),
+      });
+
+  if (r.status === 200) {
+    msg.innerHTML = `<div class="avis">${echapper(r.json.message || 'Enregistré.')}</div>`;
+    setTimeout(charger, 1200);
+  } else {
+    // Le message du serveur est repris tel quel : il explique POURQUOI, et le
+    // reformuler ici ferait diverger deux explications du même refus.
+    msg.innerHTML = `<div class="avis alerte">${echapper(r.json?.message || 'Erreur ' + r.status)}</div>`;
+    e.target.disabled = false;
+  }
+});
+
+function afficherAvis(texte, alerte) {
+  $('aide').innerHTML = `<div class="avis ${alerte ? 'alerte' : ''}">${echapper(texte)}</div>`;
+  $('aide').hidden = false;
+}
+</script>
+</body>
+</html>

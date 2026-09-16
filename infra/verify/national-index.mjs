@@ -377,11 +377,38 @@ const troisieme = await call('/identity/resolve', {
   token: bouake,
   method: 'POST',
   body: {
-    traits: { familyName: 'Nguessan', givenName: 'Awa', birthDate: '1988', gender: 'male' },
+    traits: {
+      familyName: 'Nguessan',
+      givenName: 'Awa',
+      birthDate: '1988',
+      gender: 'male',
+      birthPlace: 'Abidjan',
+      phone: '+225 07 00 00 00',
+    },
     localNumber: 'BKE-99',
   },
 });
 checkVrai('une nouvelle zone grise ouvre une revue', Boolean(troisieme.json?.reviewId));
+
+// ── La console compare SEPT traits : la file doit les fournir tous ───────
+// Une version antérieure n'en renvoyait que cinq. La console affichait alors
+// « non comparable » pour le lieu de naissance, alors qu'il était renseigné
+// des deux côtés et qu'il DIFFÉRAIT. Sur un écran qui décide de fusions,
+// masquer un trait divergent pousse exactement à l'erreur qu'on veut éviter.
+const fileComplete = await call('/identitovigilance', { token: agent });
+const revueTest = (fileComplete.json?.revues ?? []).find(
+  (r) => r.candidateNpi === troisieme.json.npi,
+);
+const COMPARES = [
+  'familyName', 'givenName', 'birthDate', 'gender', 'birthPlace', 'motherName', 'phone',
+];
+const fournis = Object.keys(revueTest?.traits ?? {});
+check(
+  'la file fournit TOUS les traits que la console compare',
+  [],
+  COMPARES.filter((c) => !fournis.includes(c)),
+);
+check('dont le lieu de naissance, renseigné', 'Abidjan', revueTest?.traits?.birthPlace);
 
 const rejet = await call(`/identitovigilance/${troisieme.json.reviewId}/rejet`, {
   token: agent,

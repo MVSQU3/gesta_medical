@@ -285,7 +285,20 @@ export class ReviewService {
     return r.rows[0]?.effective_npi ?? npi;
   }
 
-  /** Traits courants, pour présenter une revue à un agent. */
+  /**
+   * Traits courants, pour présenter une revue à un agent.
+   *
+   * ⚠ CETTE LISTE DOIT COUVRIR TOUS LES TRAITS QUE LA CONSOLE COMPARE.
+   *
+   * Une version antérieure en omettait deux — lieu de naissance et téléphone.
+   * La console les affichait alors « non comparable », alors qu'ils étaient
+   * renseignés des deux côtés et qu'ils DIFFÉRAIENT : « Abidjan » d'un côté,
+   * « Bouaké » de l'autre.
+   *
+   * Sur un écran dont le rôle est de décider si deux dossiers désignent la même
+   * personne, masquer un trait qui diffère pousse exactement à l'erreur qu'on
+   * cherche à éviter — et l'agent n'avait aucun moyen de s'en apercevoir.
+   */
   async traits(npi: string): Promise<Record<string, unknown> | null> {
     const rows = await this.db
       .select({
@@ -293,7 +306,9 @@ export class ReviewService {
         givenName: identityTraits.givenName,
         birthDate: identityTraits.birthDate,
         gender: identityTraits.gender,
+        birthPlace: identityTraits.birthPlace,
         motherName: identityTraits.motherName,
+        phone: identityTraits.phone,
       })
       .from(identityTraits)
       .where(and(eq(identityTraits.npi, npi), eq(identityTraits.isCurrent, true)))

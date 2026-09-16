@@ -61,7 +61,7 @@ node --test "libs/**/*.test.ts" "apps/**/*.test.ts"
 
 ## Base de données
 
-Schéma **vérifié sur PostgreSQL 18** : 32 tables, et 287 vérifications exécutées
+Schéma **vérifié sur PostgreSQL 18** : 32 tables, et 289 vérifications exécutées
 en tout (jamais déclaratives).
 
 ### Première installation

@@ -174,6 +174,12 @@ Il écoute sur **http://localhost:3100** et utilise la base `dmpn_national`.
 | `/identity/:npi` | Traits courants — **jamais de donnée clinique** |
 | `/identitovigilance` | File des doublons suspectés, fusion, rejet, défusion |
 
+**La console d'identitovigilance s'ouvre sur http://localhost:3100/** — servie par
+l'application elle-même, sans étape de construction. Collez-y un jeton obtenu par
+`npm run dev:token -- --role identity-officer --org CHU-COCODY`. Le jeton n'est
+gardé qu'en mémoire : il disparaît au rechargement, ce qui est voulu sur un poste
+partagé.
+
 **Un établissement doit être enrôlé dans l'annuaire national** pour l'interroger. Les
 trois établissements de démonstration viennent de `seed_reference.sql` ; un jeton
 portant un autre `--org` sera refusé, avec un message qui le dit.
@@ -248,7 +254,7 @@ Serveur démarré, dans un autre terminal :
 export PGPASSWORD=dmpn_dev_only && npm run verify
 ```
 
-Enchaîne les huit suites — 287 vérifications, toutes exécutées :
+Enchaîne les huit suites — 289 vérifications, toutes exécutées :
 
 | Suite | Contenu |
 |---|---|
@@ -260,7 +266,7 @@ Enchaîne les huit suites — 287 vérifications, toutes exécutées :
 | `db:verify:admission` | 29 vérifications du guichet |
 | `db:verify:parcours` | 28 vérifications du parcours de soin |
 | `db:verify:prescription` | 30 vérifications du contrôle d'allergie |
-| `db:verify:national-index` | 58 vérifications de l'index national et de l'identitovigilance |
+| `db:verify:national-index` | 60 vérifications de l'index national et de l'identitovigilance |
 
 Les scripts sont rejouables : ils nettoient les données qu'ils créent.
 

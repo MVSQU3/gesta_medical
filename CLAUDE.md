@@ -74,7 +74,7 @@ npm run dev:keys          # écrit aussi PGPASSWORD dans les fichiers d'environn
 source .dev-env.sh        # PowerShell : . ./.dev-env.ps1
 npm run hospital          # http://localhost:3000
 npm run national          # http://localhost:3100 (autre terminal)
-npm run verify            # les 8 suites, 287 vérifications — les DEUX serveurs doivent tourner
+npm run verify            # les 8 suites, 289 vérifications — les DEUX serveurs doivent tourner
 ```
 
 ---
@@ -94,6 +94,7 @@ apps/
   national-index/         MPI : attribution du NPI, rapprochement, identitovigilance
     src/modules/identity/ POST /identity/resolve · GET /identity/:npi   → port 3100
                           /identitovigilance — file, fusion, rejet, défusion
+    public/index.html     console d'identitovigilance, servie par l'app (même origine)
     src/modules/access/   NodeGuard — authentifie un NŒUD, pas un soignant
     src/modules/audit/    journal national, MÊME chaîne que l'hôpital (@dmpn/audit-chain)
   web/                    Angular — PAS ENCORE COMMENCÉ
@@ -141,9 +142,9 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 
 ## 4. État réel
 
-**287 vérifications, toutes exécutées** (jamais déclaratives) : 84 tests TypeScript ·
+**289 vérifications, toutes exécutées** (jamais déclaratives) : 84 tests TypeScript ·
 19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours ·
-30 prescription · 58 index national et identitovigilance.
+30 prescription · 60 index national et identitovigilance.
 
 | Fait | Pas fait |
 |---|---|
@@ -155,7 +156,8 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 | Parcours : venue, lit, sortie, frise, fenêtre post-sortie | Table de réactions croisées **non validée par un pharmacien** |
 | Prescription + contrôle d'allergie gradué, passage outre tracé | Interactions médicamenteuses, posologie, adaptation rénale |
 | **Index national : NPI, rapprochement, annuaire** | Résolution des pointeurs inter-établissements (`document_index` vide) |
-| **Identitovigilance : file, fusion réversible, rejet mémorisé** | IHM d'identitovigilance (API seule, aucun écran) |
+| **Identitovigilance : file, fusion réversible, rejet mémorisé** | Frontend Angular pour les soignants (phase 4, rien) |
+| **Console d'identitovigilance** — http://localhost:3100/ | Authentification réelle de la console (jeton collé à la main) |
 | Collection Postman + guide de démarrage | Frise patient inter-établissement |
 
 ---
@@ -372,7 +374,26 @@ La première version des commentaires promettait davantage. Un commentaire qui
 surestime ce que fait le code est pire qu'absent : il fait renoncer à écrire la
 protection qui manque.
 
-### 5.14 Piège outillage (Bash sous Windows)
+### 5.14 Un écran qui masque une divergence pousse à l'erreur
+
+La console compare sept traits ; `ReviewService.traits()` n'en renvoyait que
+cinq. Le lieu de naissance s'affichait donc « non comparable » alors qu'il
+était renseigné des deux côtés — et qu'il DIFFÉRAIT : « Abidjan » contre
+« Bouaké ».
+
+Sur un écran dont le rôle est de décider si deux dossiers désignent la même
+personne, masquer un trait divergent pousse exactement à la fusion erronée
+qu'on cherche à éviter. Et l'agent n'avait aucun moyen de s'en apercevoir :
+rien ne distingue « non renseigné » de « non demandé ».
+
+Le défaut n'était visible qu'à l'écran, jamais dans les tests d'API. Une
+vérification le verrouille désormais : *« la file fournit TOUS les traits que
+la console compare »*.
+
+Règle générale : quand deux listes de champs doivent coïncider et vivent dans
+deux fichiers, quelque chose doit échouer bruyamment lorsqu'elles divergent.
+
+### 5.15 Piège outillage (Bash sous Windows)
 
 - Les heredocs et `node -e "…"` contenant du **texte français accentué**, des `$`, des backticks
   ou des apostrophes se font massacrer par le shell. Symptômes vus : `unexpected EOF`,
