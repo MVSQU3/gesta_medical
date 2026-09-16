@@ -22,7 +22,8 @@
     "rxjs": "^7.8.1",
     "@dmpn/mpi-matching": "*",
     "@dmpn/contracts": "*",
-    "@dmpn/clinical-safety": "*"
+    "@dmpn/clinical-safety": "*",
+    "@dmpn/audit-chain": "*"
   },
   "devDependencies": {
     "@types/express": "^5.0.6",
