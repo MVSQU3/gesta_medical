@@ -73,7 +73,8 @@ export PATH="/c/Program Files/PostgreSQL/18/bin:$PATH"
 npm run dev:keys          # écrit aussi PGPASSWORD dans les fichiers d'environnement
 source .dev-env.sh        # PowerShell : . ./.dev-env.ps1
 npm run hospital          # http://localhost:3000
-npm run verify            # les 7 suites, 229 vérifications (autre terminal, environnement rechargé)
+npm run national          # http://localhost:3100 (autre terminal)
+npm run verify            # les 8 suites, 287 vérifications — les DEUX serveurs doivent tourner
 ```
 
 ---
@@ -90,9 +91,14 @@ apps/
     src/modules/identity/ admission, recherche guichet, file NPI → base /admission
     src/modules/parcours/  venues, lits, sortie, frise            → base /parcours
     src/modules/prescription/ ordonnances + contrôle d'allergie     → base /prescriptions
-  national-index/         MPI, registre, consentement — PAS ENCORE D'APPLICATION
+  national-index/         MPI : attribution du NPI, rapprochement, identitovigilance
+    src/modules/identity/ POST /identity/resolve · GET /identity/:npi   → port 3100
+                          /identitovigilance — file, fusion, rejet, défusion
+    src/modules/access/   NodeGuard — authentifie un NŒUD, pas un soignant
+    src/modules/audit/    journal national, MÊME chaîne que l'hôpital (@dmpn/audit-chain)
   web/                    Angular — PAS ENCORE COMMENCÉ
 libs/
+  audit-chain/            chaînage par hachage — PARTAGÉ hôpital ET national
   contracts/              DTOs partagés (Npi, IdentityTraits…)
   fhir-domain/            validation de recherche FHIR, types, OperationOutcome
   clinical-safety/        contrôle d'allergie — fonction PURE, rejouable a posteriori
@@ -104,8 +110,11 @@ infra/
                           008 patient_ref conforme FHIR (subject OU patient)
                           seed_reference.sql — données de PARAMÉTRAGE, à rejouer après tout nettoyage
   migrations/national/    001 MPI · 002 annuaire/registre/consentement
+                          003 reset (registre reference_table côté national)
+                          004 identitovigilance (justification, paires distinctes)
+                          seed_reference.sql — ANNUAIRE des établissements accrédités
   verify/                 scripts de vérification comportementale
-docs/DATA-MODEL.md        modèle de données complet (30 tables : 19 hospitalier + 11 national)
+docs/DATA-MODEL.md        modèle de données complet (32 tables : 19 hospitalier + 13 national)
 ARCHITECTURE.md           décisions structurantes, topologie, feuille de route
 docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque màj)
 ```
@@ -120,22 +129,33 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 | `/parcours/*` | `DeskGuard` + `ClinicalAccessService` | Parcours de soin. ABAC demandé **explicitement** par route (voir §5.5). |
 | `/prescriptions/*` | `DeskGuard` + `ClinicalAccessService` | Ordonnances. Contrôle d'allergie bloquant, passage outre justifié et journalisé. |
 
+**Index national — port 3100, base `dmpn_national`**
+
+| Base | Garde | Contenu |
+|---|---|---|
+| `/identity/resolve` | `NodeGuard` | Attribution ou rapprochement du NPI. **Idempotent** sur `(établissement, n° de dossier)`. |
+| `/identity/:npi` | `NodeGuard` | Traits courants, fusions résolues. **Aucune donnée clinique.** |
+| `/identitovigilance/*` | `OfficerGuard` | File, fusion, rejet, défusion. **Rôle `identity-officer` seul** — pas l'accueil. |
+
 ---
 
 ## 4. État réel
 
-**229 vérifications, toutes exécutées** (jamais déclaratives) : 84 tests TypeScript ·
-19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours · 30 prescription.
+**287 vérifications, toutes exécutées** (jamais déclaratives) : 84 tests TypeScript ·
+19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours ·
+30 prescription · 58 index national et identitovigilance.
 
 | Fait | Pas fait |
 |---|---|
-| Schéma complet (30 tables), vérifié sur PostgreSQL 18 | Application `national-index` (aucun code) |
+| Schéma complet (32 tables), vérifié sur PostgreSQL 18 | Publication réelle de l'outbox vers le national |
 | Serveur FHIR : CRUD, recherche, historique, capacités (`subject` **et** `patient`) | Frontend Angular (rien) |
 | Authentification OIDC + ABAC + bris de glace | Publication réelle de l’outbox vers le national |
 | Audit à chaîne de hachage | Synchronisation réelle vers le national (outbox écrite, pas publiée) |
 | Admission, recherche guichet, détection de doublons, file NPI | Profils FHIR formels (`StructureDefinition`) |
 | Parcours : venue, lit, sortie, frise, fenêtre post-sortie | Table de réactions croisées **non validée par un pharmacien** |
 | Prescription + contrôle d'allergie gradué, passage outre tracé | Interactions médicamenteuses, posologie, adaptation rénale |
+| **Index national : NPI, rapprochement, annuaire** | Résolution des pointeurs inter-établissements (`document_index` vide) |
+| **Identitovigilance : file, fusion réversible, rejet mémorisé** | IHM d'identitovigilance (API seule, aucun écran) |
 | Collection Postman + guide de démarrage | Frise patient inter-établissement |
 
 ---
@@ -285,7 +305,74 @@ passent désormais par `POST /fhir/AllergyIntolerance`.
 Corollaire pour la suite : toute ressource FHIR ajoutée doit être vérifiée **par
 l'API**, dans sa forme conforme — pas insérée en base par commodité de test.
 
-### 5.10 Piège outillage (Bash sous Windows)
+### 5.10 Une colonne générée impose SON expression, à la casse près
+
+`identity_traits.family_norm` vaut `upper(unaccent_immutable(family_name))` —
+en **MAJUSCULES**. Le pré-filtrage des candidats comparait contre `lower(...)`.
+`'N' <> 'n'` : le filtre ne remontait **jamais aucun candidat**.
+
+Conséquence : l'index national répondait `201` avec un NPI tout neuf à chaque
+appel, y compris pour une personne déjà enregistrée — il **fabriquait des
+doublons à l'échelle nationale**, ce qu'il existe précisément pour empêcher.
+Aucune erreur, aucune alerte, une réponse d'apparence normale.
+
+Règle : toute requête qui compare à une colonne générée doit **reproduire son
+expression à l'identique**. Interroger `information_schema.columns` pour la
+lire (`generation_expression`) plutôt que la supposer.
+
+Le test qui l'attrape est dans `infra/verify/national-index.mjs` : *« la même
+personne dans un autre hôpital est RECONNUE »*.
+
+### 5.11 L'audit n'a pas le même arbitrage des deux côtés
+
+| | Transaction | Pourquoi |
+|---|---|---|
+| **Hôpital** | SÉPARÉE | Refuser un soin parce que l'audit est indisponible serait pire que soigner sans trace. |
+| **National** | LIÉE à l'écriture | Créer une identité sur le fichier de population sans trace est inacceptable — et rien d'urgent n'en dépend : le nœud sait admettre sans NPI et rejouer. |
+
+Rencontré pour de vrai : l'audit a échoué APRÈS la création, l'identité est
+restée en base sans trace, et l'appelant a reçu une erreur lui laissant croire
+que rien n'avait eu lieu. `NationalAuditService.recordIn(tx, …)` rend cet état
+impossible.
+
+**Corollaire :** `national_audit.npi` est `NOT NULL`. Ce journal est le registre
+de *qui a consulté quelle identité*, pas un log applicatif — une requête
+malformée n'y a pas sa place, et la contrainte le dit mieux qu'un commentaire.
+
+### 5.12 La collision de routes revient dès qu'on ajoute une route
+
+Déjà payée pour FHIR (§5.5), repayée telle quelle pour l'identitovigilance.
+`GET /identity/reviews` était capté par `GET /identity/:npi` — Express résout
+dans l'ordre de déclaration — et répondait *« NPI « reviews » inconnu »*.
+
+Réordonner les contrôleurs corrige le symptôme du jour et casse de nouveau à
+la route suivante. Le remède structurel est le même qu'alors : **un préfixe
+propre**. D'où `/identitovigilance`, et non `/identity/reviews`.
+
+Règle : dès qu'un contrôleur expose un paramètre de premier niveau
+(`:npi`, `:id`, `:resourceType`), aucun autre chemin ne doit vivre sous le
+même préfixe.
+
+### 5.13 Ne pas faire dire à une table plus qu'elle ne fait
+
+`identity_not_duplicate` mémorise les paires qu'un agent a jugées distinctes,
+pour éviter que la même revue se rouvre indéfiniment — la fatigue d'alerte,
+transposée de la prescription à l'identité.
+
+**Mais sa portée est plus étroite qu'il n'y paraît, et le code le dit.** Le NPI
+comparé au moment d'une revue vient d'être créé : il ne peut figurer dans
+aucune paire antérieure. Le filtre ne mord donc PAS sur une première admission.
+Il protège la réévaluation d'une identité **déjà connue** — mise à jour de
+traits, reprise de dossier, futur dédoublonnage par lot.
+
+Le cas « la même personne revient » est traité ailleurs, par la clé
+d'idempotence `(établissement, n° de dossier)`.
+
+La première version des commentaires promettait davantage. Un commentaire qui
+surestime ce que fait le code est pire qu'absent : il fait renoncer à écrire la
+protection qui manque.
+
+### 5.14 Piège outillage (Bash sous Windows)
 
 - Les heredocs et `node -e "…"` contenant du **texte français accentué**, des `$`, des backticks
   ou des apostrophes se font massacrer par le shell. Symptômes vus : `unexpected EOF`,
@@ -360,8 +447,11 @@ des trois comportements possibles. Ce compromis est documenté dans `003_consent
 1. **Faire valider les réactions croisées** par un pharmacien, puis passer `validated_by` —
    c'est ce qui permettra aux croisements de bloquer, pas seulement d'alerter.
    Ensuite : interactions médicamenteuses, posologie, adaptation à la fonction rénale.
-2. **Application `national-index`** : MPI (le moteur existe déjà dans `libs/mpi-matching`),
-   file d'identitovigilance, attribution du NPI.
+2. **Synchronisation réelle** : le publieur qui vide `sync_outbox` vers le
+   national, et le registre de pointeurs `document_index` qui permettra enfin
+   de retrouver le dossier d'un patient soigné ailleurs. C'est la promesse
+   initiale du projet — suivre une personne toute sa vie — et c'est la seule
+   pièce qui manque encore pour la tenir.
 3. **Synchronisation réelle** : le publieur qui vide `sync_outbox` vers le national.
    L'outbox est écrite mais rien ne la consomme aujourd'hui.
 4. **Frontend Angular** (PWA, consultation hors ligne).

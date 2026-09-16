@@ -18,7 +18,7 @@ Deux documents de référence :
 - 📐 **[ARCHITECTURE.md](ARCHITECTURE.md)** — décisions structurantes, topologie,
   sécurité, feuille de route.
 - 🗃️ **[docs/DATA-MODEL.md](docs/DATA-MODEL.md)** — modèle de données complet :
-  les 30 tables, le catalogue des ressources FHIR, les terminologies, et le
+  les 32 tables, le catalogue des ressources FHIR, les terminologies, et le
   cycle de vie du NPI.
 
 ---
@@ -61,7 +61,7 @@ node --test "libs/**/*.test.ts" "apps/**/*.test.ts"
 
 ## Base de données
 
-Schéma **vérifié sur PostgreSQL 18** : 30 tables, et 229 vérifications exécutées
+Schéma **vérifié sur PostgreSQL 18** : 32 tables, et 287 vérifications exécutées
 en tout (jamais déclaratives).
 
 ### Première installation

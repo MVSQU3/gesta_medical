@@ -111,9 +111,13 @@ END $$;
 DO $$
 BEGIN
   BEGIN
-    INSERT INTO identity_link (source_npi, target_npi, decided_by)
+    -- La justification est OBLIGATOIRE depuis la migration 004. Sans elle,
+    -- l'insertion echouerait sur la contrainte de justification et n'atteindrait
+    -- jamais l'index unique — ce test ne prouverait plus rien.
+    INSERT INTO identity_link (source_npi, target_npi, decided_by, justification)
     VALUES ('CI-aaaaaaaa-1111-4111-8111-111111111111',
-            'CI-cccccccc-3333-4333-8333-333333333333', 'agent.ivg');
+            'CI-cccccccc-3333-4333-8333-333333333333', 'agent.ivg',
+            'Seconde absorption volontaire, pour verifier que l index unique mord.');
     RAISE EXCEPTION 'ECHEC : double absorption acceptee';
   EXCEPTION WHEN unique_violation THEN
     RAISE NOTICE 'OK 8 - une identite ne peut etre absorbee que par une seule autre';
@@ -152,7 +156,10 @@ BEGIN
 END $$;
 
 -- --- 11. Idempotence du registre : rejouer l outbox ne duplique rien ---
-INSERT INTO organization (id, name, kind) VALUES ('CHU-COCODY', 'CHU de Cocody', 'chu');
+-- L'annuaire est desormais fourni par seed_reference.sql : cette ligne ne
+-- sert qu'a rendre le script autonome s'il est joue sur une base sans seed.
+INSERT INTO organization (id, name, kind) VALUES ('CHU-COCODY', 'CHU de Cocody', 'chu')
+ON CONFLICT (id) DO NOTHING;
 INSERT INTO document_index (npi, owner_org, resource_id, resource_type, type_code, clinical_date)
 VALUES (:C, 'CHU-COCODY', '11111111-1111-1111-1111-111111111111', 'DocumentReference', '11488-4', now());
 
@@ -189,10 +196,10 @@ END $$;
 -- TRUNCATE est utilise volontairement : DELETE est neutralise par les RULE
 -- append-only. C est precisement pourquoi le role applicatif ne doit PAS
 -- disposer du privilege TRUNCATE en production (cf. 001_fhir_core.sql).
-DO $$ DECLARE t text; BEGIN
-  FOR t IN SELECT tablename FROM pg_tables WHERE schemaname='public' AND tablename NOT IN ('discharge_disposition','access_policy_setting') LOOP
-    EXECUTE format('TRUNCATE TABLE %I CASCADE', t);
-  END LOOP;
-END $$;
+-- La liste des tables a preserver est lue dans le registre reference_table,
+-- jamais ecrite ici. La version precedente nommait en dur deux tables
+-- HOSPITALIERES, absentes de cette base : elle ne protegeait donc rien, et
+-- emportait l'annuaire des etablissements a chaque execution (migration 003).
+SELECT dmpn_reset_transient_national();
 
 SELECT 'VERIFICATION MPI TERMINEE' AS resultat;

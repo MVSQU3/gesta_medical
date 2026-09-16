@@ -156,6 +156,28 @@ Test rapide :
 curl http://localhost:3000/fhir/metadata
 ```
 
+### L'index national, en plus
+
+Le nœud hospitalier fonctionne seul — c'est tout l'intérêt de l'architecture fédérée.
+L'index national n'est nécessaire que pour attribuer des NPI et rapprocher les identités
+entre établissements. Dans une **troisième** fenêtre :
+
+```bash
+. ./.dev-env.ps1 ; npm run national
+```
+
+Il écoute sur **http://localhost:3100** et utilise la base `dmpn_national`.
+
+| Base | Contenu |
+|---|---|
+| `/identity/resolve` | Attribue ou retrouve un NPI à partir de traits d'identité |
+| `/identity/:npi` | Traits courants — **jamais de donnée clinique** |
+| `/identitovigilance` | File des doublons suspectés, fusion, rejet, défusion |
+
+**Un établissement doit être enrôlé dans l'annuaire national** pour l'interroger. Les
+trois établissements de démonstration viennent de `seed_reference.sql` ; un jeton
+portant un autre `--org` sera refusé, avec un message qui le dit.
+
 ---
 
 ## Obtenir un jeton d'accès
@@ -226,7 +248,7 @@ Serveur démarré, dans un autre terminal :
 export PGPASSWORD=dmpn_dev_only && npm run verify
 ```
 
-Enchaîne les sept suites — 229 vérifications, toutes exécutées :
+Enchaîne les huit suites — 287 vérifications, toutes exécutées :
 
 | Suite | Contenu |
 |---|---|
@@ -238,6 +260,7 @@ Enchaîne les sept suites — 229 vérifications, toutes exécutées :
 | `db:verify:admission` | 29 vérifications du guichet |
 | `db:verify:parcours` | 28 vérifications du parcours de soin |
 | `db:verify:prescription` | 30 vérifications du contrôle d'allergie |
+| `db:verify:national-index` | 58 vérifications de l'index national et de l'identitovigilance |
 
 Les scripts sont rejouables : ils nettoient les données qu'ils créent.
 
@@ -276,7 +299,9 @@ doit pas disposer de `TRUNCATE` en production.
 
 ## Ce qui ne se lance pas encore
 
-- **`national-index`** : le schéma et le moteur de rapprochement existent, l'application non.
+- **L'identitovigilance** : l'index national OUVRE des revues de doublon, mais
+  aucune route ne permet encore de les résoudre (fusionner, rejeter, défusionner).
+  Le SQL sait le faire, pas encore l'API.
 - **Frontend Angular** : rien n'est commencé.
 - **Keycloak** : prévu en production (`DMPN_JWKS_URI`). En développement, la clé locale
   suffit et la vérification reste complète.
