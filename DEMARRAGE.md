@@ -184,6 +184,20 @@ partagé.
 trois établissements de démonstration viennent de `seed_reference.sql` ; un jeton
 portant un autre `--org` sera refusé, avec un message qui le dit.
 
+### Activer la synchronisation
+
+Le nœud hospitalier publie ses pointeurs au national seulement si on le lui dit.
+Dans le terminal du **nœud**, avant `npm run hospital` :
+
+```powershell
+$env:DMPN_NATIONAL_URL = "http://localhost:3100"
+$env:DMPN_NODE_TOKEN = (npm run -s dev:token -- --role node-publisher --org CHU-COCODY)
+```
+
+Sans ces deux variables, le nœud démarre normalement, le dit dans son journal, et
+l'outbox s'accumule sans être publiée. **C'est un mode de fonctionnement valide** :
+un nœud doit pouvoir tourner isolé, c'est la promesse de l'architecture fédérée.
+
 ---
 
 ## Obtenir un jeton d'accès
@@ -254,7 +268,7 @@ Serveur démarré, dans un autre terminal :
 export PGPASSWORD=dmpn_dev_only && npm run verify
 ```
 
-Enchaîne les huit suites — 289 vérifications, toutes exécutées :
+Enchaîne les neuf suites — 311 vérifications, toutes exécutées :
 
 | Suite | Contenu |
 |---|---|
@@ -267,6 +281,7 @@ Enchaîne les huit suites — 289 vérifications, toutes exécutées :
 | `db:verify:parcours` | 28 vérifications du parcours de soin |
 | `db:verify:prescription` | 30 vérifications du contrôle d'allergie |
 | `db:verify:national-index` | 60 vérifications de l'index national et de l'identitovigilance |
+| `db:verify:sync` | 22 vérifications de la synchronisation (les DEUX serveurs) |
 
 Les scripts sont rejouables : ils nettoient les données qu'ils créent.
 

@@ -1,6 +1,6 @@
 import { Module } from '@nestjs/common';
 import { tokenVerifierProvider, TOKEN_VERIFIER } from './token.provider.js';
-import { NodeGuard, OfficerGuard } from './node.guard.js';
+import { NodeGuard, OfficerGuard, PublisherGuard } from './node.guard.js';
 
 /**
  * `@UseGuards(NodeGuard)` instancie le garde dans le module du CONTRÔLEUR,
@@ -9,7 +9,7 @@ import { NodeGuard, OfficerGuard } from './node.guard.js';
  * module consommateur plutôt que celui-ci.
  */
 @Module({
-  providers: [tokenVerifierProvider, NodeGuard, OfficerGuard],
-  exports: [TOKEN_VERIFIER, NodeGuard, OfficerGuard],
+  providers: [tokenVerifierProvider, NodeGuard, OfficerGuard, PublisherGuard],
+  exports: [TOKEN_VERIFIER, NodeGuard, OfficerGuard, PublisherGuard],
 })
 export class AccessModule {}

@@ -21,7 +21,19 @@ export type Role =
   | 'pharmacist'
   | 'lab-technician'
   | 'admin-clerk'
-  | 'identity-officer';
+  | 'identity-officer'
+  /**
+   * Le NŒUD lui-même, quand il publie ses pointeurs vers l'index national.
+   *
+   * Ce n'est pas une personne : aucun soignant ne porte ce rôle. Il désigne le
+   * processus de synchronisation d'un établissement, et ne donne accès à
+   * AUCUNE donnée clinique — seulement au dépôt de pointeurs.
+   *
+   * Rôle distinct plutôt que réutilisation d'`admin-clerk` : un jeton volé au
+   * publieur ne doit pas ouvrir le registre d'identité, et un jeton d'accueil
+   * ne doit pas pouvoir écrire dans le registre national de documents.
+   */
+  | 'node-publisher';
 
 export type Action = 'read' | 'write' | 'search' | 'export';
 

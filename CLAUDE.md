@@ -74,7 +74,7 @@ npm run dev:keys          # écrit aussi PGPASSWORD dans les fichiers d'environn
 source .dev-env.sh        # PowerShell : . ./.dev-env.ps1
 npm run hospital          # http://localhost:3000
 npm run national          # http://localhost:3100 (autre terminal)
-npm run verify            # les 8 suites, 289 vérifications — les DEUX serveurs doivent tourner
+npm run verify            # les 9 suites, 311 vérifications — les DEUX serveurs doivent tourner
 ```
 
 ---
@@ -91,6 +91,7 @@ apps/
     src/modules/identity/ admission, recherche guichet, file NPI → base /admission
     src/modules/parcours/  venues, lits, sortie, frise            → base /parcours
     src/modules/prescription/ ordonnances + contrôle d'allergie     → base /prescriptions
+    src/modules/sync/     publieur qui vide sync_outbox vers le national (aucune route)
   national-index/         MPI : attribution du NPI, rapprochement, identitovigilance
     src/modules/identity/ POST /identity/resolve · GET /identity/:npi   → port 3100
                           /identitovigilance — file, fusion, rejet, défusion
@@ -109,13 +110,14 @@ infra/
   migrations/hospital/    001 FHIR · 002 admin · 003 consentement · 004 admission · 005 parcours
                           006 prescription · 007 reset (registre reference_table)
                           008 patient_ref conforme FHIR (subject OU patient)
+                          009 outbox alimentée par DÉCLENCHEUR, plus par l'application
                           seed_reference.sql — données de PARAMÉTRAGE, à rejouer après tout nettoyage
   migrations/national/    001 MPI · 002 annuaire/registre/consentement
                           003 reset (registre reference_table côté national)
                           004 identitovigilance (justification, paires distinctes)
                           seed_reference.sql — ANNUAIRE des établissements accrédités
   verify/                 scripts de vérification comportementale
-docs/DATA-MODEL.md        modèle de données complet (32 tables : 19 hospitalier + 13 national)
+docs/DATA-MODEL.md        modèle de données complet (33 tables : 20 hospitalier + 13 national)
 ARCHITECTURE.md           décisions structurantes, topologie, feuille de route
 docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque màj)
 ```
@@ -137,18 +139,20 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 | `/identity/resolve` | `NodeGuard` | Attribution ou rapprochement du NPI. **Idempotent** sur `(établissement, n° de dossier)`. |
 | `/identity/:npi` | `NodeGuard` | Traits courants, fusions résolues. **Aucune donnée clinique.** |
 | `/identitovigilance/*` | `OfficerGuard` | File, fusion, rejet, défusion. **Rôle `identity-officer` seul** — pas l'accueil. |
+| `/registre/documents` | `PublisherGuard` | Dépôt de POINTEURS par un nœud. **Rôle `node-publisher` seul.** |
+| `/registre/patients/:npi/documents` | `NodeGuard` | Où trouver les dossiers d'un patient. **Jamais leur contenu.** |
 
 ---
 
 ## 4. État réel
 
-**289 vérifications, toutes exécutées** (jamais déclaratives) : 84 tests TypeScript ·
+**311 vérifications, toutes exécutées** (jamais déclaratives) : 84 tests TypeScript ·
 19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours ·
-30 prescription · 60 index national et identitovigilance.
+30 prescription · 60 index national et identitovigilance · 22 synchronisation.
 
 | Fait | Pas fait |
 |---|---|
-| Schéma complet (32 tables), vérifié sur PostgreSQL 18 | Profils FHIR formels (`StructureDefinition`) |
+| Schéma complet (33 tables), vérifié sur PostgreSQL 18 | Profils FHIR formels (`StructureDefinition`) |
 | Serveur FHIR : CRUD, recherche, historique, capacités (`subject` **et** `patient`) | Frontend Angular (rien) |
 | Authentification OIDC + ABAC + bris de glace | Publication réelle de l’outbox vers le national |
 | Audit à chaîne de hachage | Synchronisation réelle vers le national (outbox écrite, pas publiée) |
@@ -158,6 +162,7 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 | **Index national : NPI, rapprochement, annuaire** | Résolution des pointeurs inter-établissements (`document_index` vide) |
 | **Identitovigilance : file, fusion réversible, rejet mémorisé** | Frontend Angular pour les soignants (phase 4, rien) |
 | **Console d'identitovigilance** — http://localhost:3100/ | Authentification réelle de la console (jeton collé à la main) |
+| **Synchronisation réelle** : pointeurs publiés, type masqué si sensible | Récupération du CONTENU auprès de l'établissement détenteur |
 | | **Aucun test automatisé sur la console** — les 289 vérifications ne couvrent que l'API |
 | Collection Postman + guide de démarrage | |
 
@@ -394,7 +399,52 @@ la console compare »*.
 Règle générale : quand deux listes de champs doivent coïncider et vivent dans
 deux fichiers, quelque chose doit échouer bruyamment lorsqu'elles divergent.
 
-### 5.15 Un écran muet est pire qu'un refus
+### 5.15 Un chemin d'écriture parallèle perd les garanties du chemin partagé
+
+`FhirRepository.create()` inscrivait le pointeur dans `sync_outbox`. Mais le
+module parcours écrit ses `Encounter` par un `INSERT` direct, dans la
+transaction qui affecte aussi le lit — il contournait donc le seul endroit qui
+alimentait l'outbox.
+
+Conséquence : **toutes les venues ouvertes par la voie normale n'étaient jamais
+publiées au national.** Sans erreur, sans alerte. Le registre national serait
+resté vide de la moitié de ce qu'il devait contenir.
+
+C'est la même famille que §5.9 — un chemin qui n'emprunte pas la voie commune
+perd, sans le dire, ce que cette voie garantit.
+
+Exposer la méthode d'enfilement pour que parcours l'appelle aurait corrigé le
+symptôme du jour ; le module suivant serait retombé dans le même trou. **La
+garantie appartient donc à la base** (migration 009) : un déclencheur sur
+`fhir_resource`, qu'aucun chemin d'écriture ne peut contourner — au même titre
+que les `RULE` append-only et la contrainte `EXCLUDE` des lits.
+
+La liste des types publiés vit dans la table `nationally_indexed_type`, pas
+dans la fonction : c'est du paramétrage (§5.6).
+
+### 5.16 Ce que le national ne doit pas savoir ne doit jamais lui parvenir
+
+Le masquage des documents sensibles — sérologie VIH, psychiatrie, IVG,
+addictologie, génétique — est fait par le **NŒUD, avant émission**, pas par le
+national à l'affichage.
+
+Masquer à la lecture aurait été plus simple, et faux : le type serait
+**stocké** nationalement. Il fuiterait au premier bug d'affichage, à la
+première requête d'un administrateur de base, à la première sauvegarde
+exportée.
+
+Le national apprend qu'un document existe, jamais lequel. Le praticien voit
+qu'il y a quelque chose et doit demander l'accès à l'établissement détenteur,
+qui applique son propre ABAC.
+
+Un filet côté national **refuse** un pointeur sensible qui arriverait avec son
+type en clair : c'est le signe d'un nœud défaillant, et ce qui est stocké ne se
+dé-stocke pas.
+
+*Arbitrage rendu par l'utilisateur le 2026-09-17 : « existence seule, type
+masqué », contre « type détaillé pour tout » et « ne rien indexer de sensible ».*
+
+### 5.17 Un écran muet est pire qu'un refus
 
 La console d'identitovigilance restait bloquée sur « chargement… », sans un
 mot, pendant que l'utilisateur attendait. `charger()` n'attrapait rien : la
@@ -419,7 +469,7 @@ Trois protections désormais, dans `public/index.html` :
 **La console n'a aucun test automatisé.** C'est l'utilisateur qui a trouvé
 cette panne. Les 289 vérifications ne couvrent que l'API.
 
-### 5.16 Piège outillage (Bash sous Windows) — l'antislash mangé, deux fois
+### 5.18 Piège outillage (Bash sous Windows) — l'antislash mangé, deux fois
 
 - Les heredocs et `node -e "…"` contenant du **texte français accentué**, des `$`,
   des backticks ou des apostrophes se font massacrer par le shell. Symptômes vus :
@@ -510,11 +560,11 @@ des trois comportements possibles. Ce compromis est documenté dans `003_consent
 1. **Faire valider les réactions croisées** par un pharmacien, puis passer `validated_by` —
    c'est ce qui permettra aux croisements de bloquer, pas seulement d'alerter.
    Ensuite : interactions médicamenteuses, posologie, adaptation à la fonction rénale.
-2. **Synchronisation réelle** : le publieur qui vide `sync_outbox` vers le
-   national, et le registre de pointeurs `document_index` qui permettra enfin
-   de retrouver le dossier d'un patient soigné ailleurs. C'est la promesse
-   initiale du projet — suivre une personne toute sa vie — et c'est la seule
-   pièce qui manque encore pour la tenir.
+2. **Récupérer le CONTENU d'un dossier détenu ailleurs.** Le registre dit
+   désormais OÙ chercher ; il reste à aller chercher. Un praticien de Bouaké
+   doit pouvoir demander à Cocody le document qu'il a repéré — et Cocody doit
+   appliquer son propre ABAC à cette demande, exactement comme à un praticien
+   de sa maison. C'est la dernière pièce de « suivre une personne toute sa vie ».
 3. **Frontend Angular** (PWA, consultation hors ligne).
 
 > Rappel de séquencement, délibéré : le partage inter-établissement arrive en **phase 3**.

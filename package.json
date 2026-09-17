@@ -21,7 +21,7 @@
     "national": "npm run build && node apps/national-index/dist/main.js",
     "web": "npm run start --workspace apps/web",
     "db:up": "docker compose -f infra/docker-compose.yml up -d",
-    "db:migrate:hospital": "psql -w -U dmpn -h localhost -d dmpn_hospital -v ON_ERROR_STOP=1 -f infra/migrations/hospital/001_fhir_core.sql -f infra/migrations/hospital/002_admin_local.sql -f infra/migrations/hospital/003_consent_cache.sql -f infra/migrations/hospital/004_admission.sql -f infra/migrations/hospital/005_parcours.sql -f infra/migrations/hospital/006_prescription.sql -f infra/migrations/hospital/007_reset_transient.sql -f infra/migrations/hospital/008_patient_ref_fhir_conforme.sql -f infra/migrations/hospital/seed_reference.sql",
+    "db:migrate:hospital": "psql -w -U dmpn -h localhost -d dmpn_hospital -v ON_ERROR_STOP=1 -f infra/migrations/hospital/001_fhir_core.sql -f infra/migrations/hospital/002_admin_local.sql -f infra/migrations/hospital/003_consent_cache.sql -f infra/migrations/hospital/004_admission.sql -f infra/migrations/hospital/005_parcours.sql -f infra/migrations/hospital/006_prescription.sql -f infra/migrations/hospital/007_reset_transient.sql -f infra/migrations/hospital/008_patient_ref_fhir_conforme.sql -f infra/migrations/hospital/009_outbox_par_declencheur.sql -f infra/migrations/hospital/seed_reference.sql",
     "db:migrate:national": "psql -w -U dmpn -h localhost -d dmpn_national -v ON_ERROR_STOP=1 -f infra/migrations/national/001_identity_mpi.sql -f infra/migrations/national/002_directory_registry_consent.sql -f infra/migrations/national/003_reset_transient.sql -f infra/migrations/national/004_identitovigilance.sql -f infra/migrations/national/seed_reference.sql",
     "db:migrate": "npm run db:migrate:hospital && npm run db:migrate:national",
     "db:verify:hospital": "psql -w -U dmpn -h localhost -d dmpn_hospital -f infra/verify/hospital.sql",
@@ -31,14 +31,15 @@
     "db:verify:api": "bash infra/verify/fhir-api.sh",
     "dev:keys": "node infra/verify/dev-keys.mjs",
     "db:verify:access": "node infra/verify/access-control.mjs",
-    "verify": "npm run test && npm run db:verify && npm run db:verify:drift && npm run db:verify:api && npm run db:verify:access && npm run db:verify:admission && npm run db:verify:parcours && npm run db:verify:prescription && npm run db:verify:national-index",
+    "verify": "npm run test && npm run db:verify && npm run db:verify:drift && npm run db:verify:api && npm run db:verify:access && npm run db:verify:admission && npm run db:verify:parcours && npm run db:verify:prescription && npm run db:verify:national-index && npm run db:verify:sync",
     "db:verify:drift": "node infra/verify/schema-drift.mjs",
     "db:verify:admission": "node infra/verify/admission.mjs",
     "dev:token": "node infra/dev/token.mjs",
     "db:seed": "psql -w -U dmpn -h localhost -d dmpn_hospital -f infra/migrations/hospital/seed_reference.sql",
     "db:verify:parcours": "node infra/verify/parcours.mjs",
     "db:verify:prescription": "node infra/verify/prescription.mjs",
-    "db:verify:national-index": "node infra/verify/national-index.mjs"
+    "db:verify:national-index": "node infra/verify/national-index.mjs",
+    "db:verify:sync": "node infra/verify/sync.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

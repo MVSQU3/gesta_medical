@@ -49,7 +49,13 @@ import { organization } from '../../db/schema.js';
  * un médecin n'interroge pas le registre national, son nœud le fait pour lui
  * au moment de l'admission.
  */
-const NODE_ROLES: ReadonlySet<Role> = new Set<Role>(['admin-clerk', 'identity-officer']);
+const NODE_ROLES: ReadonlySet<Role> = new Set<Role>([
+  'admin-clerk',
+  'identity-officer',
+  // Le nœud lui-même, pour déposer ses pointeurs. PublisherGuard resserre
+  // ensuite à ce seul rôle sur les routes du registre.
+  'node-publisher',
+]);
 
 export interface NodeIdentity {
   readonly organizationId: string;
@@ -126,6 +132,34 @@ export class NodeGuard implements CanActivate {
       practitionerId: identity.practitionerId,
       roles: identity.roles,
     };
+    return true;
+  }
+}
+
+/**
+ * Garde du PUBLIEUR — le processus de synchronisation d'un établissement.
+ *
+ * Ce rôle n'est porté par aucune personne. Il désigne le nœud lui-même quand
+ * il dépose ses pointeurs, et ne donne accès à aucune donnée clinique ni au
+ * registre d'identité.
+ *
+ * Rôle séparé plutôt que réutilisation d'`admin-clerk` : un jeton volé au
+ * publieur — il vit sur un serveur, pas dans la poche d'un agent, donc il est
+ * long et peu surveillé — ne doit pas ouvrir le fichier de population.
+ */
+@Injectable()
+export class PublisherGuard extends NodeGuard {
+  override async canActivate(context: ExecutionContext): Promise<boolean> {
+    const autorise = await super.canActivate(context);
+    if (!autorise) return false;
+
+    const req = context.switchToHttp().getRequest<NodeRequest>();
+    if (!req.node?.roles.includes('node-publisher')) {
+      throw new ForbiddenException(
+        "Seul le processus de synchronisation d'un établissement peut déposer " +
+          'des pointeurs au registre national.',
+      );
+    }
     return true;
   }
 }

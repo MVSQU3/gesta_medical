@@ -214,6 +214,41 @@ export const identityNotDuplicate = pgTable('identity_not_duplicate', {
 });
 
 // ---------------------------------------------------------------------------
+// Registre de pointeurs
+// ---------------------------------------------------------------------------
+
+/**
+ * Où trouver quoi, pour qui — et RIEN D'AUTRE.
+ *
+ * Une ligne dit : « l'établissement X détient, pour le patient N, un document
+ * de tel type daté de tel jour ». Aucun résultat, aucun diagnostic, aucun
+ * texte clinique. C'est le principe 1 du projet.
+ *
+ * L'index unique `(owner_org, resource_id)` est la clé d'idempotence : un nœud
+ * qui reprend après une coupure renvoie le même lot, et rejouer doit être sans
+ * effet.
+ *
+ * `type_code` vaut `masque` pour les documents à confidentialité renforcée.
+ * Le masquage est fait par le NŒUD avant émission : ce que le national ne doit
+ * pas savoir ne doit jamais lui parvenir. Masquer à la lecture reviendrait à
+ * stocker d'abord, et ce qui est stocké finit par fuir.
+ */
+export const documentIndex = pgTable('document_index', {
+  id: uuid('id').primaryKey().defaultRandom(),
+  npi: text('npi').notNull(),
+  ownerOrg: text('owner_org').notNull(),
+  resourceId: uuid('resource_id').notNull(),
+  resourceType: text('resource_type').notNull(),
+  typeCode: text('type_code').notNull(),
+  typeSystem: text('type_system').notNull(),
+  typeDisplay: text('type_display'),
+  clinicalDate: timestamp('clinical_date', { withTimezone: true }).notNull(),
+  indexedAt: timestamp('indexed_at', { withTimezone: true }).notNull().defaultNow(),
+  confidentiality: text('confidentiality').notNull().default('normal'),
+  status: text('status').notNull().default('current'),
+});
+
+// ---------------------------------------------------------------------------
 // Journal
 // ---------------------------------------------------------------------------
 

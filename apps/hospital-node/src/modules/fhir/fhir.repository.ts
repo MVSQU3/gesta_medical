@@ -4,7 +4,7 @@ import { and, eq, desc, sql } from 'drizzle-orm';
 import { buildSearchQuery, type BuildResult } from '@dmpn/fhir-domain';
 import { DRIZZLE, type Db } from '../../db/drizzle.provider.js';
 import { toConditions, toOrderBy, RESOURCE_COLUMNS } from './search-plan.js';
-import { fhirResource, fhirResourceHistory, syncOutbox } from '../../db/schema.js';
+import { fhirResource, fhirResourceHistory } from '../../db/schema.js';
 
 /**
  * Accès aux ressources FHIR.
@@ -62,11 +62,8 @@ export interface SearchOutcome {
  * `Encounter` est publié parce qu'il répond à « où cette personne a-t-elle été
  * soignée ? » — une information de parcours, pas de diagnostic.
  */
-const NATIONALLY_INDEXED: ReadonlySet<string> = new Set([
-  'DocumentReference',
-  'DiagnosticReport',
-  'Encounter',
-]);
+// La liste des types publies au national vit desormais dans la table
+// nationally_indexed_type, lue par le declencheur (migration 009).
 
 export interface WriteContext {
   readonly actor: string;
@@ -193,7 +190,6 @@ export class FhirRepository {
         .returning(RESOURCE_COLUMNS);
 
       const created = toResource(rows[0]!);
-      await this.enqueueIfIndexable(tx, created, ctx);
       return created;
     });
   }
@@ -233,40 +229,30 @@ export class FhirRepository {
 
       if (!rows[0]) return null;
       const updated = toResource(rows[0]);
-      await this.enqueueIfIndexable(tx, updated, ctx);
       return updated;
     });
   }
 
   // -----------------------------------------------------------------------
 
-  private async enqueueIfIndexable(
-    tx: Db,
-    resource: StoredResource,
-    ctx: WriteContext,
-  ): Promise<void> {
-    if (!NATIONALLY_INDEXED.has(resource.resourceType)) return;
-
-    const patientRef = readPath(resource.content, ['subject', 'reference']);
-    // Sans patient identifiable, rien à publier : un pointeur national qui ne
-    // désigne personne est inutilisable et pollue le registre.
-    if (!patientRef) return;
-
-    await tx.insert(syncOutbox).values({
-      resourceId: resource.id,
-      resourceType: resource.resourceType,
-      patientNpi: ctx.patientNpi ?? null,
-      payload: {
-        ownerOrg: ctx.organizationId,
-        resourceId: resource.id,
-        resourceType: resource.resourceType,
-        // Type de document, PAS de contenu clinique (cf. NATIONALLY_INDEXED).
-        typeCode: documentTypeCode(resource),
-        confidentiality: readPath(resource.content, ['meta', 'security', '0', 'code']) ?? 'normal',
-        clinicalDate: resource.lastUpdated.toISOString(),
-      },
-    });
-  }
+  /**
+   * L'enfilement dans `sync_outbox` est désormais fait par un DÉCLENCHEUR de
+   * base de données (migration 009), et non plus ici.
+   *
+   * Pourquoi ce déplacement : le module parcours écrit ses `Encounter` par un
+   * INSERT direct, dans la transaction qui affecte aussi le lit. Il contournait
+   * donc cette méthode — et toutes les venues ouvertes par la voie normale
+   * n'étaient jamais publiées au national. Sans erreur, sans alerte.
+   *
+   * Exposer cette méthode pour que parcours l'appelle aurait corrigé le
+   * symptôme du jour ; le module suivant serait retombé dans le même trou. La
+   * garantie appartient à la base, comme les RULE append-only : aucun chemin
+   * d'écriture ne peut la contourner.
+   *
+   * Cette méthode ne subsiste pas : la supprimer était le but. Ce commentaire
+   * reste pour que personne ne la réintroduise en croyant combler un oubli —
+   * ce qui produirait deux pointeurs pour chaque écriture.
+   */
 }
 
 // ---------------------------------------------------------------------------
@@ -336,15 +322,3 @@ function readPath(obj: unknown, path: readonly string[]): string | undefined {
   return typeof cur === 'string' ? cur : undefined;
 }
 
-/**
- * Code de type publié au registre national.
- *
- * Pour un document, c'est son type LOINC. Pour un Encounter, sa classe de
- * venue — une information de parcours, jamais un diagnostic.
- */
-function documentTypeCode(resource: StoredResource): string {
-  if (resource.resourceType === 'Encounter') {
-    return readPath(resource.content, ['class', 'code']) ?? 'unknown';
-  }
-  return readPath(resource.content, ['type', 'coding', '0', 'code']) ?? 'unknown';
-}
