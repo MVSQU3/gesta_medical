@@ -176,17 +176,32 @@ let revueOuverte = null;
 
 const $ = (id) => document.getElementById(id);
 
+/*
+ * Tout echec est transforme en reponse exploitable, jamais en exception qui
+ * remonte sans etre attrapee.
+ *
+ * La version precedente laissait l'exception se propager : l'ecran restait sur
+ * « chargement… » indefiniment, sans un mot. Un utilisateur devant un ecran
+ * fige ne peut rien faire — ni comprendre, ni contourner, ni signaler. C'est
+ * pire qu'un refus explicite, que le projet impose partout ailleurs.
+ */
 async function api(chemin, options = {}) {
-  const r = await fetch(API + chemin, {
-    ...options,
-    headers: {
-      'Content-Type': 'application/json',
-      Authorization: 'Bearer ' + jeton,
-      ...(options.headers || {}),
-    },
-  });
-  const json = await r.json().catch(() => null);
-  return { status: r.status, json };
+  try {
+    const r = await fetch(API + chemin, {
+      ...options,
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: 'Bearer ' + jeton,
+        ...(options.headers || {}),
+      },
+    });
+    const json = await r.json().catch(() => null);
+    return { status: r.status, json };
+  } catch (err) {
+    // Panne reseau, serveur arrete, ou en-tete invalide (un jeton contenant un
+    // saut de ligne fait echouer fetch AVANT tout envoi).
+    return { status: 0, json: null, erreur: String(err && err.message ? err.message : err) };
+  }
 }
 
 function echapper(s) {
@@ -195,8 +210,28 @@ function echapper(s) {
 }
 
 $('connecter').onclick = async () => {
-  jeton = $('jeton').value.trim();
-  if (!jeton) return;
+  // Les espaces ET les sauts de ligne sont retires : coller un jeton depuis un
+  // terminal ou une page web en ramene presque toujours.
+  jeton = $('jeton').value.replace(/[ \t\r\n\f\v]+/g, '');
+  if (!jeton) {
+    afficherAvis('Aucun jeton saisi. Collez celui obtenu par « npm run dev:token ».', true);
+    return;
+  }
+  /*
+   * Un JWT a exactement trois segments separes par un point. Verifier la forme
+   * ICI evite un 401 inexplicable plus loin.
+   *
+   * Ce controle existe parce que le nettoyage juste au-dessus a deja ete
+   * fautif : une expression reguliere dont l'antislash avait ete mange
+   * supprimait toutes les lettres « s » du jeton. Le serveur repondait 401, et
+   * rien — ni l'ecran, ni le journal — ne pouvait mettre sur la voie.
+   */
+  if (jeton.split('.').length !== 3) {
+    afficherAvis(
+      "Ce qui a été collé n'a pas la forme d'un jeton : un JWT comporte trois " +
+      "segments séparés par des points. Vérifiez que la copie est complète.", true);
+    return;
+  }
   await charger();
 };
 
@@ -206,7 +241,23 @@ async function charger() {
   $('etat').textContent = 'chargement…';
   const r = await api('/identitovigilance');
 
-  if (r.status === 401) { $('etat').textContent = 'jeton invalide ou expiré'; return; }
+  if (r.status === 0) {
+    $('etat').textContent = 'serveur injoignable';
+    afficherAvis(
+      "Impossible de joindre le serveur sur " + API + ". Deux causes possibles : " +
+      "le serveur national n'est pas démarré (npm run national), ou le jeton collé " +
+      "contient un saut de ligne — auquel cas le navigateur refuse d'envoyer la " +
+      "requête. Détail technique : " + (r.erreur || 'inconnu'), true);
+    return;
+  }
+  if (r.status === 401) {
+    $('etat').textContent = 'jeton invalide ou expiré';
+    afficherAvis(
+      "Le serveur a refusé ce jeton. Il est peut-être expiré (ils durent 8 heures), " +
+      "incomplet à la copie, ou émis avec une clé qui n'est plus celle du serveur " +
+      "— relancer « npm run dev:keys » invalide tous les jetons antérieurs.", true);
+    return;
+  }
   if (r.status === 403) {
     $('etat').textContent = 'rôle insuffisant';
     afficherAvis("Ce jeton n'a pas le rôle « identity-officer ». Un agent d'accueil " +
@@ -418,6 +469,21 @@ document.addEventListener('click', async (e) => {
     msg.innerHTML = `<div class="avis alerte">${echapper(r.json?.message || 'Erreur ' + r.status)}</div>`;
     e.target.disabled = false;
   }
+});
+
+/*
+ * Filet de securite : toute erreur non prevue s'affiche a l'ecran.
+ *
+ * Sur une console d'administration, une exception silencieuse dans la console
+ * du navigateur n'existe pas pour l'agent qui l'utilise.
+ */
+addEventListener('error', (e) => {
+  $('etat').textContent = 'erreur';
+  afficherAvis('Erreur inattendue dans la page : ' + (e.message || e), true);
+});
+addEventListener('unhandledrejection', (e) => {
+  $('etat').textContent = 'erreur';
+  afficherAvis('Erreur inattendue : ' + (e.reason && e.reason.message ? e.reason.message : e.reason), true);
 });
 
 function afficherAvis(texte, alerte) {

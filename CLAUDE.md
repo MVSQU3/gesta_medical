@@ -148,17 +148,18 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 
 | Fait | Pas fait |
 |---|---|
-| Schéma complet (32 tables), vérifié sur PostgreSQL 18 | Publication réelle de l'outbox vers le national |
+| Schéma complet (32 tables), vérifié sur PostgreSQL 18 | Profils FHIR formels (`StructureDefinition`) |
 | Serveur FHIR : CRUD, recherche, historique, capacités (`subject` **et** `patient`) | Frontend Angular (rien) |
 | Authentification OIDC + ABAC + bris de glace | Publication réelle de l’outbox vers le national |
 | Audit à chaîne de hachage | Synchronisation réelle vers le national (outbox écrite, pas publiée) |
-| Admission, recherche guichet, détection de doublons, file NPI | Profils FHIR formels (`StructureDefinition`) |
+| Admission, recherche guichet, détection de doublons, file NPI | Frise patient inter-établissement |
 | Parcours : venue, lit, sortie, frise, fenêtre post-sortie | Table de réactions croisées **non validée par un pharmacien** |
 | Prescription + contrôle d'allergie gradué, passage outre tracé | Interactions médicamenteuses, posologie, adaptation rénale |
 | **Index national : NPI, rapprochement, annuaire** | Résolution des pointeurs inter-établissements (`document_index` vide) |
 | **Identitovigilance : file, fusion réversible, rejet mémorisé** | Frontend Angular pour les soignants (phase 4, rien) |
 | **Console d'identitovigilance** — http://localhost:3100/ | Authentification réelle de la console (jeton collé à la main) |
-| Collection Postman + guide de démarrage | Frise patient inter-établissement |
+| | **Aucun test automatisé sur la console** — les 289 vérifications ne couvrent que l'API |
+| Collection Postman + guide de démarrage | |
 
 ---
 
@@ -393,15 +394,56 @@ la console compare »*.
 Règle générale : quand deux listes de champs doivent coïncider et vivent dans
 deux fichiers, quelque chose doit échouer bruyamment lorsqu'elles divergent.
 
-### 5.15 Piège outillage (Bash sous Windows)
+### 5.15 Un écran muet est pire qu'un refus
 
-- Les heredocs et `node -e "…"` contenant du **texte français accentué**, des `$`, des backticks
-  ou des apostrophes se font massacrer par le shell. Symptômes vus : `unexpected EOF`,
-  échappements mangés, **octet NUL injecté dans un fichier source**.
+La console d'identitovigilance restait bloquée sur « chargement… », sans un
+mot, pendant que l'utilisateur attendait. `charger()` n'attrapait rien : la
+moindre exception de `fetch` laissait l'écran figé pour toujours.
+
+Le projet impose partout qu'un **refus soit motivé** (principe 5). Un écran qui
+ne dit rien du tout est en dessous de ça : l'utilisateur ne peut ni
+comprendre, ni contourner, ni signaler utilement. Il croit que le logiciel est
+lent alors qu'il est cassé.
+
+Trois protections désormais, dans `public/index.html` :
+
+- `api()` transforme toute exception en `{ status: 0, erreur }` — une panne
+  réseau devient une réponse exploitable, jamais une exception perdue ;
+- `window.onerror` et `onunhandledrejection` affichent à l'écran ce qui, sinon,
+  n'existerait que dans la console du navigateur — c'est-à-dire nulle part,
+  pour l'agent qui utilise l'outil ;
+- la forme du jeton est vérifiée avant l'appel (trois segments) : un collage
+  incomplet se diagnostique tout de suite, au lieu de produire un `401`
+  inexplicable.
+
+**La console n'a aucun test automatisé.** C'est l'utilisateur qui a trouvé
+cette panne. Les 289 vérifications ne couvrent que l'API.
+
+### 5.16 Piège outillage (Bash sous Windows) — l'antislash mangé, deux fois
+
+- Les heredocs et `node -e "…"` contenant du **texte français accentué**, des `$`,
+  des backticks ou des apostrophes se font massacrer par le shell. Symptômes vus :
+  `unexpected EOF`, échappements mangés, **octet NUL injecté dans un fichier source**.
   → Préférer l'outil `Write`, ou un script `.mjs` écrit dans un fichier puis exécuté.
-- `grep -c "^ℹ …"` échoue sur les caractères multi-octets : un `grep` qui ne matche pas
-  fait échouer toute la chaîne `&&`. Ne pas confondre avec un échec de test.
+
+- **Cas vécu, coûteux :** un correctif écrit par heredoc a produit `/s+/g` au lieu
+  de `/\s+/g`. L'antislash avait disparu en chemin. La console supprimait donc
+  **toutes les lettres « s »** du jeton avant de l'envoyer — neuf caractères — et le
+  serveur répondait `401`. Rien, ni à l'écran ni dans les journaux, ne pouvait
+  mettre sur la voie ; il a fallu comparer la longueur du champ (659) à celle de
+  la variable (650) pour comprendre.
+
+  **Deux règles qui en découlent :**
+  1. Quand une classe de caractères suffit, l'écrire en clair —
+     `[ \t\r\n]` plutôt que `\s`. Elle traverse sans dommage
+     n'importe quelle couche d'échappement.
+  2. Après tout correctif appliqué par script, **relire le fichier produit**
+     (`grep` sur la ligne modifiée), pas seulement le message « corrigé ».
+
+- `grep -c "^ℹ …"` échoue sur les caractères multi-octets : un `grep` qui ne matche
+  pas fait échouer toute la chaîne `&&`. Ne pas confondre avec un échec de test.
 - `psql … | head` masque le code retour de `psql`. Toujours tester `$?` séparément.
+
 
 ---
 
@@ -473,9 +515,7 @@ des trois comportements possibles. Ce compromis est documenté dans `003_consent
    de retrouver le dossier d'un patient soigné ailleurs. C'est la promesse
    initiale du projet — suivre une personne toute sa vie — et c'est la seule
    pièce qui manque encore pour la tenir.
-3. **Synchronisation réelle** : le publieur qui vide `sync_outbox` vers le national.
-   L'outbox est écrite mais rien ne la consomme aujourd'hui.
-4. **Frontend Angular** (PWA, consultation hors ligne).
+3. **Frontend Angular** (PWA, consultation hors ligne).
 
 > Rappel de séquencement, délibéré : le partage inter-établissement arrive en **phase 3**.
 > Un système national qui ne rend d'abord aucun service localement n'est jamais adopté
