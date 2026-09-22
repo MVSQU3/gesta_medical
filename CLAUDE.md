@@ -74,7 +74,7 @@ npm run dev:keys          # écrit aussi PGPASSWORD dans les fichiers d'environn
 source .dev-env.sh        # PowerShell : . ./.dev-env.ps1
 npm run hospital          # http://localhost:3000
 npm run national          # http://localhost:3100 (autre terminal)
-npm run verify            # les 9 suites, 311 vérifications — les DEUX serveurs doivent tourner
+npm run verify            # les 10 suites, 360 vérifications — les DEUX serveurs doivent tourner
 ```
 
 ---
@@ -92,6 +92,7 @@ apps/
     src/modules/parcours/  venues, lits, sortie, frise            → base /parcours
     src/modules/prescription/ ordonnances + contrôle d'allergie     → base /prescriptions
     src/modules/sync/     publieur qui vide sync_outbox vers le national (aucune route)
+    src/modules/partage/  partage inter-établissement, les DEUX sens → base /partage
   national-index/         MPI : attribution du NPI, rapprochement, identitovigilance
     src/modules/identity/ POST /identity/resolve · GET /identity/:npi   → port 3100
                           /identitovigilance — file, fusion, rejet, défusion
@@ -111,13 +112,14 @@ infra/
                           006 prescription · 007 reset (registre reference_table)
                           008 patient_ref conforme FHIR (subject OU patient)
                           009 outbox alimentée par DÉCLENCHEUR, plus par l'application
+                          010 partage inter-établissement (registre des SORTIES)
                           seed_reference.sql — données de PARAMÉTRAGE, à rejouer après tout nettoyage
   migrations/national/    001 MPI · 002 annuaire/registre/consentement
                           003 reset (registre reference_table côté national)
                           004 identitovigilance (justification, paires distinctes)
                           seed_reference.sql — ANNUAIRE des établissements accrédités
   verify/                 scripts de vérification comportementale
-docs/DATA-MODEL.md        modèle de données complet (33 tables : 20 hospitalier + 13 national)
+docs/DATA-MODEL.md        modèle de données complet (34 tables : 21 hospitalier + 13 national)
 ARCHITECTURE.md           décisions structurantes, topologie, feuille de route
 docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque màj)
 ```
@@ -131,6 +133,8 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 | `/admission/*` | `DeskGuard` | Guichet. **Traits d'identité UNIQUEMENT, jamais de clinique.** |
 | `/parcours/*` | `DeskGuard` + `ClinicalAccessService` | Parcours de soin. ABAC demandé **explicitement** par route (voir §5.5). |
 | `/prescriptions/*` | `DeskGuard` + `ClinicalAccessService` | Ordonnances. Contrôle d'allergie bloquant, passage outre justifié et journalisé. |
+| `/partage/documents/:type/:id` | `PeerGuard` + `ClinicalAccessService` | Ce qu'on DONNE à un confrère. **La même porte que pour ses propres médecins.** |
+| `/partage/dossier/:npi`, `/partage/recuperer` | `DeskGuard` + `ClinicalAccessService` | Ce qu'on DEMANDE ailleurs. **Le nœud n'affirme que ce qu'il a lui-même vérifié.** |
 
 **Index national — port 3100, base `dmpn_national`**
 
@@ -146,13 +150,14 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 
 ## 4. État réel
 
-**311 vérifications, toutes exécutées** (jamais déclaratives) : 84 tests TypeScript ·
+**360 vérifications, toutes exécutées** (jamais déclaratives) : 85 tests TypeScript ·
 19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours ·
-30 prescription · 60 index national et identitovigilance · 22 synchronisation.
+30 prescription · 60 index national et identitovigilance · 22 synchronisation ·
+48 partage inter-établissement.
 
 | Fait | Pas fait |
 |---|---|
-| Schéma complet (33 tables), vérifié sur PostgreSQL 18 | Profils FHIR formels (`StructureDefinition`) |
+| Schéma complet (34 tables), vérifié sur PostgreSQL 18 | Profils FHIR formels (`StructureDefinition`) |
 | Serveur FHIR : CRUD, recherche, historique, capacités (`subject` **et** `patient`) | Frontend Angular (rien) |
 | Authentification OIDC + ABAC + bris de glace | Publication réelle de l’outbox vers le national |
 | Audit à chaîne de hachage | Synchronisation réelle vers le national (outbox écrite, pas publiée) |
@@ -162,7 +167,8 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 | **Index national : NPI, rapprochement, annuaire** | Résolution des pointeurs inter-établissements (`document_index` vide) |
 | **Identitovigilance : file, fusion réversible, rejet mémorisé** | Frontend Angular pour les soignants (phase 4, rien) |
 | **Console d'identitovigilance** — http://localhost:3100/ | Authentification réelle de la console (jeton collé à la main) |
-| **Synchronisation réelle** : pointeurs publiés, type masqué si sensible | Récupération du CONTENU auprès de l'établissement détenteur |
+| **Synchronisation réelle** : pointeurs publiés, type masqué si sensible | Authentification mutuelle mTLS entre nœuds (`cert_thumbprint` inexploité) |
+| **Partage inter-établissement** : le contenu circule de nœud à nœud, le national ne relaie jamais | Vue « qu'est-ce qui est sorti me concernant » rendue au patient (la table existe, pas l'écran) |
 | | **Aucun test automatisé sur la console** — les 289 vérifications ne couvrent que l'API |
 | Collection Postman + guide de démarrage | |
 
@@ -469,7 +475,60 @@ Trois protections désormais, dans `public/index.html` :
 **La console n'a aucun test automatisé.** C'est l'utilisateur qui a trouvé
 cette panne. Les 289 vérifications ne couvrent que l'API.
 
-### 5.18 Piège outillage (Bash sous Windows) — l'antislash mangé, deux fois
+### 5.18 Une valeur qui décide d'une action SORTANTE ne se prend jamais dans l'entrée
+
+`/partage/dossier/:npi` rend les pointeurs du registre national, adresse du
+détenteur comprise. Le client renvoyait ce pointeur tel quel à
+`/partage/recuperer`, et le service suivait l'adresse qu'il y trouvait.
+
+C'était une **falsification de requête côté serveur**. Il suffisait de poster
+un pointeur portant une adresse choisie pour faire émettre par le nœud, avec
+son propre jeton, l'identité du praticien, le NPI du patient et le motif
+clinique — vers n'importe quel serveur. Le journal d'audit aurait montré une
+consultation parfaitement régulière.
+
+L'annuaire national est la **seule** source de l'adresse d'un confrère. Un
+pointeur présenté par l'appelant n'est qu'une désignation : il dit QUOI on
+demande, jamais À QUI on le demande.
+
+Même famille que §5.9 et §5.15 : un chemin qui a l'air de suivre la voie
+commune, mais qui prend sa décision ailleurs.
+
+Le test qui l'attrape : *« une adresse fournie par l'appelant n'est jamais
+suivie »*.
+
+### 5.19 Une confiance qu'on ne peut pas vérifier ne doit pas tout ouvrir
+
+La politique laissait un `physician` lever seul le cloisonnement
+`very-restricted`. C'est défendable quand la prise en charge est **constatée**
+dans cette base : la relation de soin est le vrai contrôle, le rôle n'en est
+que la qualification.
+
+Pour une demande venue d'ailleurs, cette relation est seulement **affirmée**.
+Le laisser passer vidait de son sens tout le masquage national (§5.16) :
+l'index refuse de nommer un document sensible, et il suffisait d'une
+déclaration invérifiable pour l'obtenir en entier.
+
+`CareContext.asserted` porte désormais la distinction, **dans la politique
+pure** — pas dans le module de partage, qui aurait alors sa propre règle. Une
+prise en charge affirmée exige un bris de glace pour le cloisonnement
+renforcé. Ce n'est pas un refus : c'est l'obligation de dire pourquoi.
+
+Trouvé par un test qui échouait — et dont la première réaction aurait été de
+corriger l'attente plutôt que le code.
+
+### 5.20 Un test dont le résultat dépend du minutage ne prouve rien
+
+La vérification du partage interrogeait le registre national juste après avoir
+créé les documents, en tenant pour acquis que le publieur les avait déjà
+remontés. Elle passait au vert quand les assertions précédentes avaient été
+assez lentes, et rouge sinon — huit échecs en cascade, tous faux.
+
+Un test intermittent est pire qu'absent : on apprend à l'ignorer, puis on le
+désactive, et le jour où il dit vrai personne ne l'écoute. On **attend la
+condition**, on ne l'espère pas.
+
+### 5.21 Piège outillage (Bash sous Windows) — l'antislash mangé, deux fois
 
 - Les heredocs et `node -e "…"` contenant du **texte français accentué**, des `$`,
   des backticks ou des apostrophes se font massacrer par le shell. Symptômes vus :
@@ -560,12 +619,15 @@ des trois comportements possibles. Ce compromis est documenté dans `003_consent
 1. **Faire valider les réactions croisées** par un pharmacien, puis passer `validated_by` —
    c'est ce qui permettra aux croisements de bloquer, pas seulement d'alerter.
    Ensuite : interactions médicamenteuses, posologie, adaptation à la fonction rénale.
-2. **Récupérer le CONTENU d'un dossier détenu ailleurs.** Le registre dit
-   désormais OÙ chercher ; il reste à aller chercher. Un praticien de Bouaké
-   doit pouvoir demander à Cocody le document qu'il a repéré — et Cocody doit
-   appliquer son propre ABAC à cette demande, exactement comme à un praticien
-   de sa maison. C'est la dernière pièce de « suivre une personne toute sa vie ».
-3. **Frontend Angular** (PWA, consultation hors ligne).
+2. **Rendre au patient la vue de ce qui est sorti le concernant.** La table
+   `external_disclosure` répond déjà à la question — « quelles de mes données
+   ont quitté cet hôpital, et vers qui ? » — mais aucun écran ne la pose. Un
+   droit qui n'a pas d'écran n'existe pas pour celui qui le détient.
+3. **Authentification mutuelle entre nœuds.** `organization.cert_thumbprint`
+   attend depuis la migration 002. Aujourd'hui la racine de confiance d'un
+   appel de nœud à nœud est la seule signature du jeton national : suffisant
+   en développement, insuffisant sur un réseau ouvert.
+4. **Frontend Angular** (PWA, consultation hors ligne).
 
 > Rappel de séquencement, délibéré : le partage inter-établissement arrive en **phase 3**.
 > Un système national qui ne rend d'abord aucun service localement n'est jamais adopté

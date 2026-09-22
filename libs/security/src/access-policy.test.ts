@@ -117,6 +117,33 @@ test('la sortie récente ne surmonte PAS une opposition du patient', () => {
   assert.match(d.reason, /[Oo]pposition/);
 });
 
+test('une prise en charge AFFIRMÉE ne lève pas le cloisonnement renforcé', () => {
+  // Un médecin d’un autre établissement, dont la relation de soin est
+  // seulement déclarée : le masquage national (§5.16) serait vidé de son sens
+  // si une déclaration non vérifiable ouvrait le document en entier.
+  const affirme = {
+    ...base,
+    care: { ...base.care, hasActiveEncounter: true, asserted: true },
+    resource: { ...base.resource, confidentiality: 'very-restricted' as const },
+  };
+  assert.equal(evaluate(affirme).effect, 'deny');
+
+  // Le même médecin, chez lui, avec une venue CONSTATÉE : accordé.
+  assert.equal(
+    evaluate({ ...affirme, care: { ...base.care, hasActiveEncounter: true } }).effect,
+    'permit',
+  );
+
+  // Et le bris de glace motivé rouvre la voie, comme partout ailleurs.
+  assert.equal(
+    evaluate({
+      ...affirme,
+      breakGlass: { invoked: true, reason: 'Patient inconscient aux urgences, antecedents requis' },
+    }).effect,
+    'permit-break-glass',
+  );
+});
+
 test('la sortie récente ne lève PAS le cloisonnement renforcé', () => {
   const d = evaluate({
     ...withCare({ hasActiveEncounter: false, recentlyDischarged: true }),

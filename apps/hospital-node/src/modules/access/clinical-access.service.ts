@@ -36,6 +36,22 @@ export interface ClinicalAccessRequest {
    * de soin. Voir `isOpeningEncounter` dans access.guard.ts.
    */
   readonly establishingCare?: boolean | undefined;
+  /**
+   * La demande vient d'un AUTRE établissement, qui affirme que son praticien
+   * a une prise en charge en cours avec ce patient.
+   *
+   * Cet hôpital ne peut pas le vérifier : la venue est chez le demandeur, et
+   * l'architecture fédérée garantit qu'il ne la verra jamais. Il accepte donc
+   * l'affirmation — et la marque comme telle dans l'audit, avec le nom de
+   * l'établissement qui l'a faite. On ne peut pas empêcher un mensonge, on
+   * peut garantir qu'il laisse un nom.
+   *
+   * Ce n'est volontairement PAS `establishingCare` : celui-là décrit un acte
+   * observable dans cette base (l'ouverture d'une venue), celui-ci une
+   * déclaration qu'on ne peut que croire. Les confondre ferait disparaître
+   * la distinction du journal, et c'est justement elle qu'on veut relire.
+   */
+  readonly assertedByOrg?: string | undefined;
 }
 
 export interface ClinicalAccessResult {
@@ -67,7 +83,18 @@ export class ClinicalAccessService {
     // L'exception est bornée : ouvrir une venue en se désignant soi-même
     // comme participant crée la relation de soin, sans surmonter ni une
     // opposition du patient ni le cloisonnement des données sensibles.
-    const effectiveCare = req.establishingCare ? { ...care, hasActiveEncounter: true } : care;
+    const effectiveCare =
+      req.establishingCare || req.assertedByOrg
+        ? {
+            ...care,
+            hasActiveEncounter: true,
+            // `asserted` distingue les deux : ouvrir une venue est un acte
+            // OBSERVABLE dans cette base, l'affirmation d'un confrère ne
+            // l'est pas. La politique en tire des conséquences différentes
+            // sur le cloisonnement renforcé.
+            ...(req.assertedByOrg ? { asserted: true } : {}),
+          }
+        : care;
 
     const decision = evaluate({
       subject: {
@@ -99,6 +126,12 @@ export class ClinicalAccessService {
         consentementDegrade: care.consentDegraded,
         ...(care.degradedReason ? { degradation: care.degradedReason } : {}),
         ...(req.establishingCare ? { priseEnChargeOuverte: true } : {}),
+        // Rend visible en revue d'audit que la relation de soin n'a pas été
+        // constatée mais AFFIRMÉE, et par qui. C'est la ligne qu'un contrôle
+        // a posteriori confronte au journal de l'établissement demandeur.
+        ...(req.assertedByOrg
+          ? { priseEnChargeAffirmeePar: req.assertedByOrg, verifiable: false }
+          : {}),
         // Rend visible en revue d'audit qu'un accès reposait sur la fenêtre
         // post-sortie plutôt que sur une prise en charge réelle.
         ...(care.recentlyDischarged && !care.hasActiveEncounter

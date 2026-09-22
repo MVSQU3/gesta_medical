@@ -33,7 +33,21 @@ export type Role =
    * publieur ne doit pas ouvrir le registre d'identité, et un jeton d'accueil
    * ne doit pas pouvoir écrire dans le registre national de documents.
    */
-  | 'node-publisher';
+  | 'node-publisher'
+  /**
+   * Le NŒUD d'un AUTRE établissement, quand il vient chercher un document
+   * que le registre national lui a désigné.
+   *
+   * Ce rôle n'ouvre rien par lui-même. Il atteste seulement que l'appelant
+   * est un nœud accrédité ; la décision d'accès se prend ensuite sur les
+   * qualités AFFIRMÉES du praticien pour qui il agit.
+   *
+   * Distinct de `node-publisher` parce que les deux jetons n'exposent pas au
+   * même risque : le publieur ne peut que DÉPOSER des pointeurs, celui-ci
+   * peut RAMENER du contenu clinique. Un seul rôle pour les deux ferait
+   * qu'un jeton de synchronisation volé ouvre les dossiers.
+   */
+  | 'node-requester';
 
 export type Action = 'read' | 'write' | 'search' | 'export';
 
@@ -88,6 +102,16 @@ export interface CareContext {
    * quel dans le journal d'audit.
    */
   readonly recentlyDischarged?: boolean | undefined;
+  /**
+   * La relation de soin n'est pas CONSTATÉE ici : elle est AFFIRMÉE par un
+   * autre établissement, qui demande un document à celui-ci.
+   *
+   * Le détenteur ne peut pas la vérifier — la venue est chez le demandeur, et
+   * l'architecture fédérée garantit qu'il ne la verra jamais. Il l'accepte
+   * donc, mais elle ne vaut pas la même chose qu'une venue observable dans sa
+   * propre base, et la politique doit le dire.
+   */
+  readonly asserted?: boolean | undefined;
 }
 
 /** Bris de glace : accès forcé en situation d'urgence vitale. */
@@ -175,6 +199,31 @@ export function evaluate(req: AccessRequest): Decision {
 
   // --- 4. Cloisonnement des données sensibles ---------------------------
   if (resource.confidentiality === 'very-restricted') {
+    /*
+     * UNE RELATION DE SOIN AFFIRMÉE NE LÈVE JAMAIS LE CLOISONNEMENT.
+     *
+     * Le rôle `physician` suffit à lever ce cloisonnement quand la prise en
+     * charge est CONSTATÉE dans cette base : la relation de soin est le vrai
+     * contrôle, le rôle n'en est que la qualification.
+     *
+     * Quand elle est seulement affirmée par un autre établissement, ce
+     * contrôle n'existe plus. Le laisser passer viderait de son sens le
+     * masquage national (§5.16) : l'index refuse de nommer un document
+     * sensible, et il suffirait d'une déclaration non vérifiable pour
+     * l'obtenir en entier. On exige donc un bris de glace — c'est-à-dire un
+     * motif substantiel, nominatif, journalisé des deux côtés et revu.
+     *
+     * Ce n'est pas un refus : c'est l'obligation de dire pourquoi.
+     */
+    if (care.asserted && !breakGlass?.invoked) {
+      return {
+        effect: 'deny',
+        reason:
+          'Donnée à cloisonnement renforcé : une prise en charge affirmée par un ' +
+          'autre établissement ne suffit pas. Un bris de glace motivé est requis.',
+      };
+    }
+
     const mayLift = subject.roles.some((r) => RESTRICTED_ROLES.has(r));
     if (!mayLift && !breakGlass?.invoked) {
       return {

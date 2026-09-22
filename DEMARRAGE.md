@@ -198,6 +198,27 @@ Sans ces deux variables, le nœud démarre normalement, le dit dans son journal,
 l'outbox s'accumule sans être publiée. **C'est un mode de fonctionnement valide** :
 un nœud doit pouvoir tourner isolé, c'est la promesse de l'architecture fédérée.
 
+### Activer le partage inter-établissement
+
+Deux variables de plus, dans le même terminal :
+
+```powershell
+$env:DMPN_ORG_ID = "CHU-COCODY"
+$env:DMPN_REQUESTER_TOKEN = (npm run -s dev:token -- --role node-requester --org CHU-COCODY)
+```
+
+`DMPN_ORG_ID` est le nom sous lequel cet établissement est enrôlé à l'annuaire
+national. Sans lui le nœud démarre, le dit, et les documents qu'il communique
+arrivent chez le confrère sous le nom `etablissement-non-configure`.
+
+`DMPN_REQUESTER_TOKEN` habilite le nœud à **demander** des documents à ses
+confrères. Sans lui, le registre reste consultable : on voit où sont les
+dossiers, on ne peut pas aller les chercher.
+
+> Pour éprouver la boucle complète sur une seule machine, `db:verify:partage`
+> fait temporairement pointer l'annuaire vers `localhost` et le remet en état.
+> Ajouter `DMPN_REQUESTER_TOKEN_PRESENT=1` pour activer cette partie.
+
 ---
 
 ## Obtenir un jeton d'accès
@@ -268,7 +289,7 @@ Serveur démarré, dans un autre terminal :
 export PGPASSWORD=dmpn_dev_only && npm run verify
 ```
 
-Enchaîne les neuf suites — 311 vérifications, toutes exécutées :
+Enchaîne les dix suites — 360 vérifications, toutes exécutées :
 
 | Suite | Contenu |
 |---|---|
@@ -282,6 +303,7 @@ Enchaîne les neuf suites — 311 vérifications, toutes exécutées :
 | `db:verify:prescription` | 30 vérifications du contrôle d'allergie |
 | `db:verify:national-index` | 60 vérifications de l'index national et de l'identitovigilance |
 | `db:verify:sync` | 22 vérifications de la synchronisation (les DEUX serveurs) |
+| `db:verify:partage` | 48 vérifications du partage inter-établissement |
 
 Les scripts sont rejouables : ils nettoient les données qu'ils créent.
 

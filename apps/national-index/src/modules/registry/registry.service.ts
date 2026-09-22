@@ -1,7 +1,7 @@
 import { Injectable, Inject } from '@nestjs/common';
 import { and, eq, desc, sql } from 'drizzle-orm';
 import { DRIZZLE, type Db } from '../../db/drizzle.provider.js';
-import { documentIndex, patientIdentity } from '../../db/schema.js';
+import { documentIndex, patientIdentity, organization } from '../../db/schema.js';
 import { NationalAuditService } from '../audit/audit.service.js';
 
 /**
@@ -166,8 +166,23 @@ export class RegistryService {
         clinicalDate: documentIndex.clinicalDate,
         confidentiality: documentIndex.confidentiality,
         status: documentIndex.status,
+        /*
+         * L'ADRESSE DU DÉTENTEUR, jointe depuis l'annuaire.
+         *
+         * Sans elle, le registre dit « CHU-COCODY détient ce document » et le
+         * demandeur doit savoir de lui-même où joindre Cocody — c'est-à-dire
+         * tenir sa propre copie de l'annuaire national, sur deux cents nœuds,
+         * qu'aucun mécanisme ne garantirait à jour. L'annuaire est ici ; il
+         * répond ici.
+         *
+         * Ce n'est pas une donnée clinique : c'est une adresse de serveur,
+         * déjà publique par nature dans un réseau de santé.
+         */
+        fhirEndpoint: organization.fhirEndpoint,
+        detenteurActif: organization.active,
       })
       .from(documentIndex)
+      .leftJoin(organization, eq(organization.id, documentIndex.ownerOrg))
       .where(and(eq(documentIndex.npi, effectif), eq(documentIndex.status, 'current')))
       .orderBy(desc(documentIndex.clinicalDate))
       .limit(500);

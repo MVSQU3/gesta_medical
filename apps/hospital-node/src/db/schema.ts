@@ -107,6 +107,28 @@ export const syncOutbox = pgTable('sync_outbox', {
   payload: jsonb('payload').notNull().$type<Record<string, unknown>>(),
 });
 
+/**
+ * Registre des communications SORTANTES — ce qui est parti vers un autre
+ * établissement, et vers qui.
+ *
+ * Distinct de `audit_event` à dessein : celui-ci répond à la question du
+ * patient (« quelles de mes données ont quitté cet hôpital ? »), pas à celle
+ * de l'exploitant. Voir 010_partage_inter_etablissement.sql.
+ */
+export const externalDisclosure = pgTable('external_disclosure', {
+  seq: bigserial('seq', { mode: 'number' }).primaryKey(),
+  occurredAt: timestamp('occurred_at', { withTimezone: true }).notNull().defaultNow(),
+  requesterOrg: text('requester_org').notNull(),
+  requesterActor: text('requester_actor').notNull(),
+  resourceId: uuid('resource_id').notNull(),
+  resourceType: text('resource_type').notNull(),
+  patientNpi: text('patient_npi'),
+  outcome: text('outcome').notNull(),
+  reason: text('reason').notNull(),
+  statedPurpose: text('stated_purpose'),
+  careAsserted: boolean('care_asserted').notNull().default(true),
+});
+
 // ---------------------------------------------------------------------------
 // Audit
 // ---------------------------------------------------------------------------

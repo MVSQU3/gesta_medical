@@ -85,12 +85,14 @@ transite par l'outbox.
 | `app_user` | Habilitations locales | Aucun mot de passe (OIDC/Keycloak) |
 | `ward` / `bed` | Services et lits | — |
 | `bed_assignment` | Occupation des lits | Contrainte `EXCLUDE` : le double-booking est **physiquement impossible** |
-| `sync_outbox` | File de publication | Écrite dans la même transaction que la donnée |
+| `sync_outbox` | File de publication | Alimentée par un DÉCLENCHEUR sur `fhir_resource` : aucun chemin d'écriture ne peut l'oublier (migration 009) |
+| `nationally_indexed_type` | Types de ressources remontés au national | Du PARAMÉTRAGE, pas du code : enregistrée dans `reference_table` |
 | `remote_cache` | Dossiers distants | Expiration courte : jamais une copie permanente du dossier d'autrui |
 | `audit_event` | Accès locaux | Chaîne de hachage sérialisée par verrou consultatif |
 | `consent_cache` | Copie locale du consentement | Permet de décider hors ligne ; une copie périmée rend l'accès « dégradé », pas refusé |
 | `consent_sync_state` | Fraîcheur de cette copie, par patient | Son absence signifie « jamais synchronisé », **pas** « aucune opposition » |
 | `admission_duplicate_review` | Doublons proposés à l'agent d'accueil | Sans elle, un doublon découvert six mois plus tard est inexplicable |
+| `external_disclosure` | Registre des communications SORTANTES | Répond à la question du PATIENT — « qu'est-ce qui est sorti me concernant, et vers qui ? » — pas à celle de l'exploitant. Append-only. |
 
 ---
 
@@ -154,7 +156,7 @@ Le test réel du modèle : **une patiente admise sans réseau, ailleurs, dix ans
 1. Dispensaire de brousse, hors ligne
    → local_patient créé, local_number = 'DISP-1042', npi = NULL, npi_status = 'pending'
    → Encounter + Observation écrits en FHIR local
-   → sync_outbox alimenté dans la MÊME transaction
+   → sync_outbox alimenté par DÉCLENCHEUR, dans la MÊME transaction
    Le soin a lieu. Rien ne dépend du réseau.
 
 2. Le réseau revient (3 jours plus tard)
