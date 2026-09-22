@@ -31,7 +31,7 @@
     "db:verify:api": "bash infra/verify/fhir-api.sh",
     "dev:keys": "node infra/verify/dev-keys.mjs",
     "db:verify:access": "node infra/verify/access-control.mjs",
-    "verify": "npm run test && npm run db:verify && npm run db:verify:drift && npm run db:verify:api && npm run db:verify:access && npm run db:verify:admission && npm run db:verify:parcours && npm run db:verify:prescription && npm run db:verify:national-index && npm run db:verify:sync && npm run db:verify:partage",
+    "verify": "npm run test && npm run db:verify && npm run db:verify:drift && npm run db:verify:api && npm run db:verify:access && npm run db:verify:admission && npm run db:verify:parcours && npm run db:verify:prescription && npm run db:verify:national-index && npm run db:verify:sync && npm run db:verify:partage && npm run db:verify:releve",
     "db:verify:drift": "node infra/verify/schema-drift.mjs",
     "db:verify:admission": "node infra/verify/admission.mjs",
     "dev:token": "node infra/dev/token.mjs",
@@ -40,7 +40,8 @@
     "db:verify:prescription": "node infra/verify/prescription.mjs",
     "db:verify:national-index": "node infra/verify/national-index.mjs",
     "db:verify:sync": "node infra/verify/sync.mjs",
-    "db:verify:partage": "node infra/verify/partage.mjs"
+    "db:verify:partage": "node infra/verify/partage.mjs",
+    "db:verify:releve": "node infra/verify/releve.mjs"
   },
   "devDependencies": {
     "@types/node": "^22.10.0",

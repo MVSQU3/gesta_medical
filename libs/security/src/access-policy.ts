@@ -47,7 +47,24 @@ export type Role =
    * peut RAMENER du contenu clinique. Un seul rôle pour les deux ferait
    * qu'un jeton de synchronisation volé ouvre les dossiers.
    */
-  | 'node-requester';
+  | 'node-requester'
+  /**
+   * Le délégué à la protection des données.
+   *
+   * Il produit, à la demande d'un patient, le relevé de ce qui a été consulté
+   * et communiqué le concernant. Ce rôle ne donne accès à AUCUN contenu
+   * clinique — seulement aux traces.
+   *
+   * Séparé des rôles de soin, et c'est le point : un relevé d'accès révèle
+   * QUI soigne une personne, donc de l'information clinique par déduction.
+   * Le laisser à `admin-clerk` ou à un rôle soignant ferait de ce dispositif
+   * — dont l'objet est de protéger le patient — le moyen le plus commode de
+   * surveiller ses confrères et de savoir qui consulte en psychiatrie.
+   *
+   * Séparé d'`identity-officer` aussi : l'identitovigilance et la protection
+   * des données sont deux métiers, rarement la même personne.
+   */
+  | 'privacy-officer';
 
 export type Action = 'read' | 'write' | 'search' | 'export';
 

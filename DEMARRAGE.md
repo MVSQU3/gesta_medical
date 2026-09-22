@@ -289,7 +289,7 @@ Serveur démarré, dans un autre terminal :
 export PGPASSWORD=dmpn_dev_only && npm run verify
 ```
 
-Enchaîne les dix suites — 360 vérifications, toutes exécutées :
+Enchaîne les onze suites — 398 vérifications, toutes exécutées :
 
 | Suite | Contenu |
 |---|---|
@@ -304,6 +304,7 @@ Enchaîne les dix suites — 360 vérifications, toutes exécutées :
 | `db:verify:national-index` | 60 vérifications de l'index national et de l'identitovigilance |
 | `db:verify:sync` | 22 vérifications de la synchronisation (les DEUX serveurs) |
 | `db:verify:partage` | 48 vérifications du partage inter-établissement |
+| `db:verify:releve` | 38 vérifications du relevé d'accès |
 
 Les scripts sont rejouables : ils nettoient les données qu'ils créent.
 

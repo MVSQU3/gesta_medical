@@ -77,6 +77,7 @@ const KNOWN_ROLES: ReadonlySet<string> = new Set<Role>([
   'identity-officer',
   'node-publisher',
   'node-requester',
+  'privacy-officer',
 ]);
 
 /**

@@ -74,7 +74,7 @@ npm run dev:keys          # écrit aussi PGPASSWORD dans les fichiers d'environn
 source .dev-env.sh        # PowerShell : . ./.dev-env.ps1
 npm run hospital          # http://localhost:3000
 npm run national          # http://localhost:3100 (autre terminal)
-npm run verify            # les 10 suites, 360 vérifications — les DEUX serveurs doivent tourner
+npm run verify            # les 11 suites, 398 vérifications — les DEUX serveurs doivent tourner
 ```
 
 ---
@@ -93,6 +93,7 @@ apps/
     src/modules/prescription/ ordonnances + contrôle d'allergie     → base /prescriptions
     src/modules/sync/     publieur qui vide sync_outbox vers le national (aucune route)
     src/modules/partage/  partage inter-établissement, les DEUX sens → base /partage
+    src/modules/releve/   relevé d'accès rendu au patient              → base /releve
   national-index/         MPI : attribution du NPI, rapprochement, identitovigilance
     src/modules/identity/ POST /identity/resolve · GET /identity/:npi   → port 3100
                           /identitovigilance — file, fusion, rejet, défusion
@@ -135,6 +136,7 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 | `/prescriptions/*` | `DeskGuard` + `ClinicalAccessService` | Ordonnances. Contrôle d'allergie bloquant, passage outre justifié et journalisé. |
 | `/partage/documents/:type/:id` | `PeerGuard` + `ClinicalAccessService` | Ce qu'on DONNE à un confrère. **La même porte que pour ses propres médecins.** |
 | `/partage/dossier/:npi`, `/partage/recuperer` | `DeskGuard` + `ClinicalAccessService` | Ce qu'on DEMANDE ailleurs. **Le nœud n'affirme que ce qu'il a lui-même vérifié.** |
+| `/releve/:npi` | `PrivacyGuard` | Relevé d'accès du patient. **Rôle `privacy-officer` seul — aucun rôle de soin.** Sa production est elle-même auditée. |
 
 **Index national — port 3100, base `dmpn_national`**
 
@@ -150,10 +152,10 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 
 ## 4. État réel
 
-**360 vérifications, toutes exécutées** (jamais déclaratives) : 85 tests TypeScript ·
+**398 vérifications, toutes exécutées** (jamais déclaratives) : 85 tests TypeScript ·
 19 garanties SQL · 19 API FHIR · 20 contrôle d'accès · 29 admission · 28 parcours ·
 30 prescription · 60 index national et identitovigilance · 22 synchronisation ·
-48 partage inter-établissement.
+48 partage inter-établissement · 38 relevé d'accès.
 
 | Fait | Pas fait |
 |---|---|
@@ -168,7 +170,8 @@ docs/tableau-de-bord.html tableau de bord publié (Artifact, même URL à chaque
 | **Identitovigilance : file, fusion réversible, rejet mémorisé** | Frontend Angular pour les soignants (phase 4, rien) |
 | **Console d'identitovigilance** — http://localhost:3100/ | Authentification réelle de la console (jeton collé à la main) |
 | **Synchronisation réelle** : pointeurs publiés, type masqué si sensible | Authentification mutuelle mTLS entre nœuds (`cert_thumbprint` inexploité) |
-| **Partage inter-établissement** : le contenu circule de nœud à nœud, le national ne relaie jamais | Vue « qu'est-ce qui est sorti me concernant » rendue au patient (la table existe, pas l'écran) |
+| **Partage inter-établissement** : le contenu circule de nœud à nœud, le national ne relaie jamais | Écran (le relevé est une API ; la remise au patient reste un acte humain) |
+| **Relevé d'accès** : qui a consulté, ce qui est sorti, refus compris — et l'état de la chaîne d'audit | Relevé inter-établissement (chaque hôpital rend le sien, par construction) |
 | | **Aucun test automatisé sur la console** — les 289 vérifications ne couvrent que l'API |
 | Collection Postman + guide de démarrage | |
 
@@ -528,7 +531,39 @@ Un test intermittent est pire qu'absent : on apprend à l'ignorer, puis on le
 désactive, et le jour où il dit vrai personne ne l'écoute. On **attend la
 condition**, on ne l'espère pas.
 
-### 5.21 Piège outillage (Bash sous Windows) — l'antislash mangé, deux fois
+### 5.21 `db.execute<T>()` est une ASSERTION de type, pas une validation
+
+Le paramètre générique dit à TypeScript ce qu'on **croit** recevoir. Rien ne
+le confronte au réel — ni à la compilation, ni à l'exécution.
+
+Déclarer `occurred_at: Date` a donc suffi à faire compiler `.toISOString()`,
+et à produire un `500` à la première requête : cette voie rend la colonne
+`timestamptz` telle que le pilote la livre, sans le décodage que Drizzle
+applique à ses `select()` typés. Le typage était juste ; la réalité, non.
+
+Règle : sur `execute`, traiter le type déclaré comme une hypothèse. Admettre
+les deux formes plutôt que parier sur celle du jour, ou passer par un
+`select()` typé quand c'est possible.
+
+Corollaire, plus général : un `as` et un générique de requête sont la même
+chose — une affirmation du développeur. Le compilateur les croit ; il ne les
+vérifie pas.
+
+### 5.22 Les jetons de développement portent TOUS le même praticien
+
+`infra/dev/token.mjs` met `pr-kouame` par défaut. Un test qui prenait un
+jeton `--role nurse` croyait éprouver « soignant sans prise en charge » : ce
+n'était que le médecin qui venait d'ouvrir la venue, sous un autre rôle.
+L'accès passait, et la vérification passait au vert **en ne vérifiant rien**.
+
+Le rôle change, l'identité non. Dès qu'un test porte sur la RELATION DE SOIN
+— et non sur l'habilitation — il faut nommer le praticien :
+`--practitioner inf-bamba`.
+
+Même famille que §5.9 : un test qui n'emprunte pas le chemin réel n'atteste
+de rien, il confirme l'idée qu'on se fait du système.
+
+### 5.23 Piège outillage (Bash sous Windows) — l'antislash mangé, deux fois
 
 - Les heredocs et `node -e "…"` contenant du **texte français accentué**, des `$`,
   des backticks ou des apostrophes se font massacrer par le shell. Symptômes vus :
@@ -619,14 +654,14 @@ des trois comportements possibles. Ce compromis est documenté dans `003_consent
 1. **Faire valider les réactions croisées** par un pharmacien, puis passer `validated_by` —
    c'est ce qui permettra aux croisements de bloquer, pas seulement d'alerter.
    Ensuite : interactions médicamenteuses, posologie, adaptation à la fonction rénale.
-2. **Rendre au patient la vue de ce qui est sorti le concernant.** La table
-   `external_disclosure` répond déjà à la question — « quelles de mes données
-   ont quitté cet hôpital, et vers qui ? » — mais aucun écran ne la pose. Un
-   droit qui n'a pas d'écran n'existe pas pour celui qui le détient.
-3. **Authentification mutuelle entre nœuds.** `organization.cert_thumbprint`
+2. **Authentification mutuelle entre nœuds.** `organization.cert_thumbprint`
    attend depuis la migration 002. Aujourd'hui la racine de confiance d'un
    appel de nœud à nœud est la seule signature du jeton national : suffisant
    en développement, insuffisant sur un réseau ouvert.
+3. **Revue des bris de glace.** Ils sont tracés, indexés, et rendus au patient
+   dans son relevé — mais rien ne les met sous les yeux de quelqu'un. Un
+   dispositif dont la contrepartie est « ce sera revu » doit avoir un endroit
+   où cette revue a lieu, sinon la promesse est fausse.
 4. **Frontend Angular** (PWA, consultation hors ligne).
 
 > Rappel de séquencement, délibéré : le partage inter-établissement arrive en **phase 3**.
